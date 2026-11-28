@@ -8,69 +8,70 @@ const BACKEND_URL = "https://backend-musica-app.onrender.com";
 // 1. DICCIONARIO MULTILINGÜE (ES / EN / FR)
 const I18N = {
   es: {
-    nav_home: "Inicio / Tiny Desk",
+    nav_home: "Tiny Desk",
     nav_studio: "Estudio DAW",
     nav_admin: "Mi Panel",
     hero_tag: "SALA DE ENSAYO ÍNTIMA • LATENCIA CERO",
     hero_title: 'Graba en Vivo. <span class="accent-warm">Fusión Orgánica.</span>',
-    hero_subtitle: "Estación de trabajo ultraliviana inspirada en la eficiencia de REAPER y la calidez de un concierto acústico Tiny Desk. Explora 30 instrumentos étnicos, microtonalidad y producción multipista de audio y video en tu navegador.",
+    hero_subtitle: 'Estación de trabajo ultraliviana inspirada en la eficiencia de REAPER y la calidez de un concierto acústico Tiny Desk. Explora <span id="hero-inst-count">30</span> instrumentos étnicos, microtonalidad y producción multipista de audio en tu navegador.',
     hero_cta_studio: "Abrir Estudio DAW",
     hero_cta_shortcuts: "Atajos REAPER (?)",
     quick_jam_title: "Plantillas de Sesión Instantánea",
     quick_jam_desc: "Elige un estilo para cargar pistas, BPM, escala y efectos automáticamente:",
     catalog_title: "Catálogo de Instrumentos Étnicos y Aborígenes",
-    catalog_subtitle: 'Haz clic en "Audicionar" para escuchar la nota raíz o "Enviar al Estudio" para crear una pista.',
+    catalog_subtitle: 'Haz clic en "Audicionar" para escuchar la nota raíz o "+ Al Estudio" para crear una pista.',
     guide_title: "Guía Rápida: Jam Room en 3 Pasos",
     guide_step1_title: "Configura la Sala y Escala",
     guide_step1_desc: "Define el BPM, activa el metrónomo (Tecla C) y selecciona tu escala étnica o microtonal en la barra superior.",
-    guide_step2_title: "Graba Multipista y Video",
-    guide_step2_desc: "Dibuja en el Piano Roll, toca con el teclado del PC o graba tu micrófono y cámara estilo Tiny Desk en tiempo real.",
+    guide_step2_title: "Graba Multipista",
+    guide_step2_desc: "Dibuja en el Piano Roll, toca con el teclado del PC o graba tu micrófono estilo Tiny Desk en tiempo real.",
     guide_step3_title: "Mezcla, Masteriza y Exporta",
-    guide_step3_desc: "Ajusta Pan, Solo/Mute, aplica Auto-Wah, Flanger o Reverb de Convolución con limitador master -0.3 dBFS y descarga tu WAV."
+    guide_step3_desc: "Ajusta Pan, Solo/Mute, aplica Eco, Auto-Wah, Flanger o Reverb con limitador master -0.3 dBFS y descarga tu mezcla."
   },
   en: {
-    nav_home: "Home / Tiny Desk",
+    nav_home: "Tiny Desk",
     nav_studio: "DAW Studio",
     nav_admin: "My Panel",
     hero_tag: "INTIMATE JAM ROOM • ZERO LATENCY",
     hero_title: 'Record Live. <span class="accent-warm">Organic Fusion.</span>',
-    hero_subtitle: "Ultralight workstation inspired by REAPER efficiency and Tiny Desk warmth. Explore 30 ethnic instruments, microtonality, and multitrack audio/video production right in your browser.",
+    hero_subtitle: 'Ultralight workstation inspired by REAPER efficiency and Tiny Desk warmth. Explore <span id="hero-inst-count">30</span> ethnic instruments, microtonality, and multitrack audio production right in your browser.',
     hero_cta_studio: "Open DAW Studio",
     hero_cta_shortcuts: "REAPER Shortcuts (?)",
     quick_jam_title: "Instant Session Templates",
     quick_jam_desc: "Pick a style to auto-load tracks, BPM, scale, and studio FX:",
     catalog_title: "Ethnic & Aboriginal Instruments Catalog",
-    catalog_subtitle: 'Click "Audition" to preview root note or "Send to Studio" to create a track.',
+    catalog_subtitle: 'Click "Audition" to preview root note or "+ To Studio" to create a track.',
     guide_title: "Quick Guide: Jam Room in 3 Steps",
     guide_step1_title: "Set Room & Scale",
     guide_step1_desc: "Set BPM, toggle metronome (Key C), and select your ethnic or microtonal scale in the top strip.",
-    guide_step2_title: "Multitrack Audio & Video",
-    guide_step2_desc: "Draw in Piano Roll, play with PC keyboard, or record microphone and Tiny Desk camera feeds in sync.",
+    guide_step2_title: "Multitrack Recording",
+    guide_step2_desc: "Draw in Piano Roll, play with PC keyboard, or record your microphone Tiny Desk style in real time.",
     guide_step3_title: "Mix, Master & Export",
-    guide_step3_desc: "Adjust Pan, Solo/Mute, apply Auto-Wah, Flanger, or Convolution Reverb with -0.3 dBFS limiter and export WAV."
+    guide_step3_desc: "Adjust Pan, Solo/Mute, apply Echo, Auto-Wah, Flanger, or Reverb with -0.3 dBFS limiter and export."
   },
   fr: {
-    nav_home: "Accueil / Tiny Desk",
+    nav_home: "Tiny Desk",
     nav_studio: "Studio DAW",
     nav_admin: "Mon Panneau",
     hero_tag: "SALLE DE RÉPÉTITION INTIME • ZÉRO LATENCE",
     hero_title: 'Enregistrez en Direct. <span class="accent-warm">Fusion Organique.</span>',
-    hero_subtitle: "Station de travail ultralégère inspirée de REAPER et de la chaleur Tiny Desk. Explorez 30 instruments ethniques, la microtonalité et la production multipiste audio/vidéo.",
+    hero_subtitle: 'Station de travail ultralégère inspirée de REAPER et de la chaleur Tiny Desk. Explorez <span id="hero-inst-count">30</span> instruments ethniques, la microtonalité et la production multipiste audio.',
     hero_cta_studio: "Ouvrir le Studio DAW",
     hero_cta_shortcuts: "Raccourcis REAPER (?)",
     quick_jam_title: "Modèles de Session Instantanée",
     quick_jam_desc: "Choisissez un style pour charger pistes, BPM, gamme et effets automatiquement :",
     catalog_title: "Catalogue d'Instruments Ethniques et Aborigènes",
-    catalog_subtitle: 'Cliquez sur "Écouter" pour la note fondamentale ou "Envoyer au Studio".',
+    catalog_subtitle: 'Cliquez sur "Écouter" pour la note fondamentale ou "+ Au Studio".',
     guide_title: "Guide Rapide : Jam Room en 3 Étapes",
     guide_step1_title: "Configurez la Salle et la Gamme",
     guide_step1_desc: "Définissez le BPM, activez le métronome (Touche C) et choisissez votre gamme microtonale.",
-    guide_step2_title: "Enregistrement Multipiste et Vidéo",
-    guide_step2_desc: "Dessinez dans le Piano Roll, jouez au clavier PC ou enregistrez micro et caméra Tiny Desk.",
+    guide_step2_title: "Enregistrement Multipiste",
+    guide_step2_desc: "Dessinez dans le Piano Roll, jouez au clavier PC ou enregistrez votre micro style Tiny Desk.",
     guide_step3_title: "Mixez, Masterisez et Exportez",
-    guide_step3_desc: "Réglez Pan, Solo/Mute, Auto-Wah, Flanger, Réverb à convolution (-0.3 dBFS) et exportez en WAV."
+    guide_step3_desc: "Réglez Pan, Solo/Mute, Écho, Auto-Wah, Flanger, Réverb (-0.3 dBFS) et exportez."
   }
 };
+
 
 // 2. SEED DATA INTEGRADO (30 INSTRUMENTOS + 11 ESTILOS MUSICALES)
 const DEFAULT_SEED_DATA = {
@@ -646,7 +647,6 @@ function togglePlayPause() {
   if (state.isPlaying) {
     state.isPlaying = false;
     clearInterval(schedulerTimer);
-    pauseAllVideos();
     pauseImportedAudios();
     document.getElementById("btn-play-pause").textContent = "▶ Play";
     document.getElementById("btn-play-pause").classList.remove("active-play");
@@ -665,7 +665,6 @@ function stopTransport() {
   state.isRecordingMidi = false;
   state.currentStep = 0;
   clearInterval(schedulerTimer);
-  stopAndResetVideos();
   document.getElementById("btn-play-pause").textContent = "▶ Play";
   document.getElementById("btn-play-pause").classList.remove("active-play");
   document.getElementById("btn-record-midi").classList.remove("active-rec");
@@ -744,7 +743,6 @@ function startSequencerLoop() {
     if (state.currentStep >= state.totalSteps) {
       if (state.isLooping) {
         state.currentStep = 0;
-        syncAndPlayVideos();
       } else {
         stopTransport();
       }
@@ -1166,9 +1164,8 @@ function splitItemAtCursor() {
     });
     renderPianoRoll();
   }
-  const nextCam = (state.activeVideoCam + 1) % 3;
-  selectActiveVideoTrack(nextCam);
-  showToast(`✂ Corte en cursor (Paso ${state.currentStep + 1}) • Cambio a Cam ${nextCam + 1}`);
+    showToast(`✂ Corte en cursor (Paso ${state.currentStep + 1})`);
+
 }
 
 document.addEventListener("keydown", (e) => {
@@ -1413,181 +1410,6 @@ function stopAndResetImportedAudios() {
     item.audioEl.pause();
     item.audioEl.currentTime = 0;
   });
-}
-
-// 12. ESTUDIO DE VIDEO TINY DESK (HASTA 3 PISTAS SINCRONIZADAS)
-function selectActiveVideoTrack(index) {
-  state.activeVideoCam = index;
-  document.querySelectorAll(".stage-video").forEach((v, i) => v.classList.toggle("active-cam", i === index));
-  document.querySelectorAll(".cam-btn").forEach((b, i) => b.classList.toggle("active", i === index));
-}
-
-function toggleTinyDeskFilter(enabled) {
-  document.querySelectorAll(".stage-video").forEach(v => v.classList.toggle("tinydesk-lut", enabled));
-}
-
-function loadVideoFile(slotIdx, files) {
-  if (!files || !files[0]) return;
-  const videoEl = document.getElementById(`video-player-${slotIdx + 1}`);
-  videoEl.src = URL.createObjectURL(files[0]);
-  videoEl.load();
-  toggleTinyDeskFilter(document.getElementById("tinydesk-lut-toggle").checked);
-  selectActiveVideoTrack(slotIdx);
-  showToast(`🎥 Video cargado en Cam ${slotIdx + 1}`);
-}
-
-async function toggleWebcamRecord(slotIdx) {
-  const videoEl = document.getElementById(`video-player-${slotIdx + 1}`);
-  if (state.mediaRecorders[slotIdx] && state.mediaRecorders[slotIdx].state === "recording") {
-    state.mediaRecorders[slotIdx].stop();
-    state.videoStreams[slotIdx]?.getTracks().forEach(t => t.stop());
-    showToast(`⏹ Webcam Cam ${slotIdx + 1} finalizada`);
-    return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
-    state.videoStreams[slotIdx] = stream;
-    videoEl.srcObject = stream;
-    videoEl.play();
-    toggleTinyDeskFilter(document.getElementById("tinydesk-lut-toggle").checked);
-    selectActiveVideoTrack(slotIdx);
-
-    const chunks = [];
-    const rec = new MediaRecorder(stream);
-    rec.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
-    rec.onstop = () => {
-      const blob = new Blob(chunks, { type: "video/webm" });
-      videoEl.srcObject = null;
-      videoEl.src = URL.createObjectURL(blob);
-    };
-    rec.start();
-    state.mediaRecorders[slotIdx] = rec;
-    showToast(`🔴 Grabando Webcam en Cam ${slotIdx + 1}`);
-  } catch (err) {
-    showToast("⚠ No se pudo iniciar la cámara web.");
-  }
-}
-
-function syncAndPlayVideos() {
-  const stepSec = 60 / state.bpm / 4;
-  const targetTime = state.currentStep * stepSec;
-  document.querySelectorAll(".stage-video").forEach(v => {
-    if (v.src && !v.srcObject) {
-      v.currentTime = targetTime % (v.duration || 60);
-      v.play().catch(() => {});
-    }
-  });
-}
-
-function pauseAllVideos() {
-  document.querySelectorAll(".stage-video").forEach(v => { if (!v.srcObject) v.pause(); });
-}
-
-function stopAndResetVideos() {
-  document.querySelectorAll(".stage-video").forEach(v => { if (!v.srcObject) { v.pause(); v.currentTime = 0; } });
-}
-
-function updateLowerThird() {
-  document.getElementById("lt-artist-name").textContent = document.getElementById("credit-artist-input").value || "Ensamble EthnoReaper";
-  document.getElementById("lt-track-info").textContent = document.getElementById("credit-song-input").value || "Sesión en Vivo • Toma 1";
-}
-
-let videoMixRecorder = null;
-let videoMixChunks = [];
-let videoMixAnimFrame = null;
-
-function toggleTinyDeskVideoExport() {
-  const btn = document.getElementById("btn-export-tinydesk-video");
-  if (videoMixRecorder && videoMixRecorder.state === "recording") {
-    videoMixRecorder.stop();
-    cancelAnimationFrame(videoMixAnimFrame);
-    btn.textContent = "🎬 Grabar y Exportar Video Tiny Desk (.webm)";
-    btn.classList.remove("btn-danger");
-    return;
-  }
-
-  initAudioEngine();
-  const canvas = document.createElement("canvas");
-  canvas.width = 1280;
-  canvas.height = 720;
-  const ctx = canvas.getContext("2d");
-
-  // Conectar el bus master de audio del DAW al stream del video
-  const audioDest = audioCtx.createMediaStreamDestination();
-  masterGain.connect(audioDest);
-
-  const canvasStream = canvas.captureStream(30);
-  const combinedTracks = [
-    ...canvasStream.getVideoTracks(),
-    ...audioDest.stream.getAudioTracks()
-  ];
-  const combinedStream = new MediaStream(combinedTracks);
-
-  videoMixChunks = [];
-  videoMixRecorder = new MediaRecorder(combinedStream, { mimeType: "video/webm" });
-  videoMixRecorder.ondataavailable = e => { if (e.data.size > 0) videoMixChunks.push(e.data); };
-  videoMixRecorder.onstop = () => {
-    const blob = new Blob(videoMixChunks, { type: "video/webm" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `TinyDesk_EthnoReaper_${Date.now()}.webm`;
-    a.click();
-    showToast("✅ Video Tiny Desk exportado con audio masterizado");
-  };
-
-  // Bucle de renderizado visual (Cámara activa + Filtro Cálido + Lower Third)
-  function drawVideoFrame() {
-    ctx.fillStyle = "#14110f";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    const activeVideo = document.getElementById(`video-player-${state.activeVideoCam + 1}`);
-    const useLut = document.getElementById("tinydesk-lut-toggle")?.checked;
-    ctx.filter = useLut ? "contrast(1.08) saturate(1.18) sepia(0.14) brightness(1.03)" : "none";
-
-    if (activeVideo && (activeVideo.readyState >= 2 || activeVideo.srcObject)) {
-      ctx.drawImage(activeVideo, 0, 0, canvas.width, canvas.height);
-    } else {
-      // Fondo visualizador si no hay cámara conectada
-      ctx.fillStyle = "#26201c";
-      ctx.fillRect(60, 60, canvas.width - 120, canvas.height - 120);
-      ctx.fillStyle = "#e88d38";
-      ctx.font = "bold 36px sans-serif";
-      ctx.fillText("ETHNOREAPER STUDIO • LIVE SESSION", 110, 340);
-    }
-    ctx.filter = "none";
-
-    // Dibujar rótulo inferior (Lower Third) estilo Tiny Desk
-    const artist = document.getElementById("credit-artist-input")?.value || "Ensamble EthnoReaper";
-    const song = document.getElementById("credit-song-input")?.value || "Sesión en Vivo • Toma 1";
-
-    ctx.fillStyle = "rgba(20, 17, 15, 0.86)";
-    ctx.fillRect(48, canvas.height - 155, 560, 105);
-    ctx.fillStyle = "#e88d38";
-    ctx.fillRect(48, canvas.height - 155, 8, 105);
-
-    ctx.font = "bold 15px monospace";
-    ctx.fillText("TINY DESK SESSION • LIVE", 72, canvas.height - 126);
-
-    ctx.fillStyle = "#f5efe6";
-    ctx.font = "bold 28px sans-serif";
-    ctx.fillText(artist, 72, canvas.height - 92);
-
-    ctx.fillStyle = "#b8aba0";
-    ctx.font = "20px sans-serif";
-    ctx.fillText(song, 72, canvas.height - 64);
-
-    if (videoMixRecorder && videoMixRecorder.state === "recording") {
-      videoMixAnimFrame = requestAnimationFrame(drawVideoFrame);
-    }
-  }
-
-  videoMixRecorder.start();
-  drawVideoFrame();
-  if (!state.isPlaying) togglePlayPause();
-
-  btn.textContent = "⏹ Detener y Descargar Video (.webm)";
-  btn.classList.add("btn-danger");
-  showToast("🔴 Grabando mezcla de Video + Audio Tiny Desk (cambia cámaras con Cam 1/2/3 o tecla S)");
 }
 
 // 13. EXPORTACIÓN MAESTRA WAV OFFLINE (16-BIT PCM + COLA DE 2s)
@@ -2065,6 +1887,9 @@ function updateScale(val) { state.scale = val; renderPianoRoll(); showToast(`�
 function updateBaseTuning(val) { state.baseTuning = Number(val); showToast(`🎛 Afinación La4 = ${val} Hz`); }
 
 function renderCatalog() {
+const countEl = document.getElementById("hero-inst-count");
+if (countEl) countEl.textContent = state.catalog.instrumentos.length;
+
   const query = (document.getElementById("catalog-search")?.value || "").toLowerCase();
   const cat = document.getElementById("catalog-category-filter")?.value || "ALL";
   const grid = document.getElementById("instruments-grid");

@@ -18,14 +18,13 @@
 </head>
 <body>
   <header class="top-navbar">
-    <div class="brand-area" onclick="switchView('landing')">
-      <span class="brand-badge">REAPER-CORE</span>
-      <h1 class="brand-title">EthnoReaper <span class="accent-warm">Studio</span></h1>
-    </div>
+<div class="brand-area" onclick="switchView('landing')">
+  <h1 class="brand-title">EthnoReaper <span class="accent-warm">Studio</span></h1>
+</div>
 
     <nav class="main-nav">
-      <button class="nav-btn active" data-view="landing" onclick="switchView('landing')" data-i18n="nav_home">Inicio / Tiny Desk</button>
-      <button class="nav-btn" data-view="studio" onclick="switchView('studio')" data-i18n="nav_studio">Estudio DAW</button>
+<button class="nav-btn active" data-view="landing" onclick="switchView('landing')" data-i18n="nav_home">Tiny Desk</button>
+ <button class="nav-btn" data-view="studio" onclick="switchView('studio')" data-i18n="nav_studio">Estudio DAW</button>
       <button class="nav-btn" data-view="admin" onclick="switchView('admin')" data-i18n="nav_admin">Mi Panel</button>
     </nav>
 
@@ -46,8 +45,9 @@
       <div class="hero-content">
         <span class="hero-tag" data-i18n="hero_tag">SALA DE ENSAYO ÍNTIMA • LATENCIA CERO</span>
         <h2 data-i18n="hero_title">Graba en Vivo. <span class="accent-warm">Fusión Orgánica.</span></h2>
-        <p data-i18n="hero_subtitle">Estación de trabajo ultraliviana inspirada en la eficiencia de REAPER y la calidez de un concierto acústico Tiny Desk. Explora 30 instrumentos étnicos, microtonalidad y producción multipista de audio y video en tu navegador.</p>
-        <div class="hero-buttons">
+        <p class="hero-subtitle" data-i18n="hero_subtitle">
+        Estación de trabajo ultraliviana inspirada en la eficiencia de REAPER y la calidez de un concierto acústico Tiny Desk. Explora <span id="hero-inst-count">30</span> instrumentos étnicos, microtonalidad y producción multipista de audio en tu navegador.</p>
+    <div class="hero-buttons">
           <button class="btn-primary-warm" onclick="switchView('studio')" data-i18n="hero_cta_studio">Abrir Estudio DAW</button>
           <button class="btn-secondary-warm" onclick="toggleShortcutsModal(true)" data-i18n="hero_cta_shortcuts">Atajos REAPER (?)</button>
         </div>
@@ -90,8 +90,8 @@
         </div>
         <div class="guide-card">
           <span class="step-num">02</span>
-          <h4 data-i18n="guide_step2_title">Graba Multipista y Video</h4>
-          <p data-i18n="guide_step2_desc">Dibuja en el Piano Roll, toca con el teclado del PC o graba tu micrófono y cámara estilo Tiny Desk en tiempo real.</p>
+          <h4 data-i18n="guide_step2_title">Graba Audio Multipista</h4>
+          <p data-i18n="guide_step2_desc">Dibuja en el Piano Roll, toca con el teclado del PC, sube pistas o graba tu micrófono estilo Tiny Desk en tiempo real.</p>
         </div>
         <div class="guide-card">
           <span class="step-num">03</span>
@@ -237,8 +237,7 @@
       <section class="editor-center">
         <div class="editor-tabs">
           <button class="editor-tab active" data-tab="pianoroll" onclick="switchEditorTab('pianoroll')">🎹 Piano Roll &amp; Secuenciador</button>
-          <button class="editor-tab" data-tab="video" onclick="switchEditorTab('video')">🎥 Estudio Video Tiny Desk (3 Pistas)</button>
-        </div>
+         /div>
 
         <div id="tab-pianoroll" class="editor-tab-content active">
           <div class="pianoroll-toolbar">
