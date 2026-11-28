@@ -1183,6 +1183,150 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+// ==========================================================================
+// MOTOR "TARAREO / SILBIDO A INSTRUMENTO ÉTNICO" (HUM-TO-MIDI CUANTIZADO)
+// ==========================================================================
+let humStream = null;
+let humAnalyser = null;
+let humTimer = null;
+let isHummingToMidi = false;
+let humDetectedNotes = [];
+let humStartTimeMs = 0;
+
+function quantizeMidiToActiveScale(rawMidi) {
+  const scaleObj = SCALES_MAP[state.scale] || SCALES_MAP["Cromática"];
+  const intervals = Array.from(scaleObj.intervals);
+  if (intervals.length === 0 || intervals.length === 12) return rawMidi;
+
+  let bestMidi = rawMidi;
+  let minDistance = 99;
+
+  for (let candidate = rawMidi - 6; candidate <= rawMidi + 6; candidate++) {
+    const semitone = ((candidate % 12) + 12) % 12;
+    if (intervals.includes(semitone)) {
+      const dist = Math.abs(candidate - rawMidi);
+      if (dist < minDistance) {
+        minDistance = dist;
+        bestMidi = candidate;
+      }
+    }
+  }
+  return bestMidi;
+}
+
+async function toggleHumToMidi() {
+  const btn = document.getElementById("btn-hum-to-midi");
+  if (!btn) return;
+
+  // SI YA ESTÁ ESCUCHANDO -> FINALIZAR Y ESCRIBIR NOTAS MIDI EN LA PISTA ACTIVA
+  if (isHummingToMidi) {
+    isHummingToMidi = false;
+    clearInterval(humTimer);
+    if (humStream) {
+      humStream.getTracks().forEach(t => t.stop());
+      humStream = null;
+    }
+    btn.textContent = "🎤 Tararear → MIDI";
+    btn.classList.remove("btn-danger");
+
+    const activeTrack = state.tracks.find(t => t.id === state.activeTrackId);
+    if (activeTrack && humDetectedNotes.length > 0) {
+      activeTrack.notes = [...humDetectedNotes];
+      renderPianoRoll();
+      showToast(`🎶 ¡${humDetectedNotes.length} notas MIDI creadas en "${activeTrack.name}" (${state.scale})!`);
+    } else {
+      showToast("⚠ No se detectó melodía. Intenta tararear más cerca del micrófono.");
+    }
+    return;
+  }
+
+  // INICIAR CAPTURA DE TARAREO / SILBIDO
+  try {
+    initAudioEngine();
+    const activeTrack = state.tracks.find(t => t.id === state.activeTrackId);
+    if (!activeTrack) return showToast("Selecciona primero una pista en el estudio.");
+
+    humStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+    });
+
+    const micSrc = audioCtx.createMediaStreamSource(humStream);
+    humAnalyser = audioCtx.createAnalyser();
+    humAnalyser.fftSize = 2048;
+    micSrc.connect(humAnalyser);
+
+    isHummingToMidi = true;
+    humDetectedNotes = [];
+    humStartTimeMs = performance.now();
+
+    btn.textContent = "⏹ Listo (Convertir a MIDI)";
+    btn.classList.add("btn-danger");
+
+    if (state.isMetronomeOn && !state.isPlaying) {
+      playMetronomeClick(true);
+    }
+
+    showToast(`🎙 Tararea o silba ahora... Cuantizando a escala: ${state.scale}`);
+
+    const stepMs = (60 / state.bpm / 4) * 1000; // Duración de 1 semicorchea
+    const timeBuf = new Float32Array(humAnalyser.fftSize);
+    let lastCapturedNote = null;
+
+    humTimer = setInterval(() => {
+      if (!isHummingToMidi) return;
+
+      const elapsedMs = performance.now() - humStartTimeMs;
+      const currentGridStep = Math.floor(elapsedMs / stepMs);
+
+      // Detener automáticamente al completar los 64 pasos (4 compases)
+      if (currentGridStep >= state.totalSteps) {
+        toggleHumToMidi();
+        return;
+      }
+
+      humAnalyser.getFloatTimeDomainData(timeBuf);
+      let rms = 0;
+      for (let i = 0; i < timeBuf.length; i++) rms += timeBuf[i] * timeBuf[i];
+      rms = Math.sqrt(rms / timeBuf.length);
+
+      if (rms > 0.018) {
+        const fakeBuf = { sampleRate: audioCtx.sampleRate, getChannelData: () => timeBuf };
+        const rawHz = detectPitchHz(fakeBuf);
+
+        // Filtrar rango vocal/silbido humano válido (75 Hz - 1350 Hz)
+        if (rawHz >= 75 && rawHz <= 1350) {
+          const rawMidi = Math.round(69 + 12 * Math.log2(rawHz / state.baseTuning));
+          const quantizedMidi = quantizeMidiToActiveScale(rawMidi);
+
+          if (lastCapturedNote && lastCapturedNote.midi === quantizedMidi && (currentGridStep - (lastCapturedNote.step + lastCapturedNote.len)) <= 1) {
+            // Extender duración de la misma nota sostenida
+            lastCapturedNote.len = Math.max(1, (currentGridStep - lastCapturedNote.step) + 1);
+          } else {
+            // Nueva nota articulada
+            const newNote = { midi: quantizedMidi, step: currentGridStep, len: 1 };
+            humDetectedNotes.push(newNote);
+            lastCapturedNote = newNote;
+
+            // Pre-escucha instantánea con el instrumento étnico seleccionado
+            const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
+            const trackDest = createTrackFxChain(audioCtx, autoWahFilter, activeTrack.fx);
+            triggerInstrumentVoice(audioCtx, trackDest, inst, quantizedMidi, audioCtx.currentTime, 0.18, activeTrack.volume * 0.75, activeTrack.pan);
+          }
+
+          activeTrack.notes = [...humDetectedNotes];
+          state.currentStep = currentGridStep;
+          renderPianoRoll();
+        }
+      } else {
+        // Pausa/silencio: cerrar nota actual
+        lastCapturedNote = null;
+      }
+    }, Math.max(45, stepMs / 2));
+  } catch (err) {
+    showToast("⚠ No se pudo activar el micrófono. Verifica permisos en el navegador.");
+  }
+}
+
 // 11. GRABACIÓN DE MICRÓFONO ACÚSTICO
 let micRecorder = null;
 let micChunks = [];

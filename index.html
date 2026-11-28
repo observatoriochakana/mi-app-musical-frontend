@@ -255,6 +255,7 @@
             <span class="hint-text">Doble clic: crear nota • Clic derecho/Simple: borrar • Teclado PC (A-L): tocar en vivo</span>
                         <div style="display:flex; gap:0.4rem;">
               <button class="btn-primary-warm btn-xs" onclick="generateGrooveForCurrentTracks(true)" title="Generar nueva variación rítmica y melódica">🎲 Nuevo Groove</button>
+              <button id="btn-hum-to-midi" class="btn-primary-warm btn-xs" onclick="toggleHumToMidi()" title="Tararea o silba una melodía para convertirla en notas MIDI cuantizadas a la escala activa">🎤 Tararear → MIDI</button>
               <button class="btn-danger btn-xs" onclick="clearActiveTrackNotes()">🗑 Limpiar Pista</button>
             </div>
 
