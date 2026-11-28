@@ -10,7 +10,6 @@ const I18N = {
   es: {
     nav_home: "Tiny Desk",
     nav_studio: "Estudio DAW",
-    nav_admin: "Mi Panel",
     hero_tag: "SALA DE ENSAYO ÍNTIMA • LATENCIA CERO",
     hero_title: 'Graba en Vivo. <span class="accent-warm">Fusión Orgánica.</span>',
     hero_subtitle: 'Estación de trabajo ultraliviana inspirada en la eficiencia de REAPER y la calidez de un concierto acústico Tiny Desk. Explora <span id="hero-inst-count">30</span> instrumentos étnicos, microtonalidad y producción multipista de audio en tu navegador.',
@@ -31,7 +30,6 @@ const I18N = {
   en: {
     nav_home: "Tiny Desk",
     nav_studio: "DAW Studio",
-    nav_admin: "My Panel",
     hero_tag: "INTIMATE JAM ROOM • ZERO LATENCY",
     hero_title: 'Record Live. <span class="accent-warm">Organic Fusion.</span>',
     hero_subtitle: 'Ultralight workstation inspired by REAPER efficiency and Tiny Desk warmth. Explore <span id="hero-inst-count">30</span> ethnic instruments, microtonality, and multitrack audio production right in your browser.',
@@ -52,7 +50,6 @@ const I18N = {
   fr: {
     nav_home: "Tiny Desk",
     nav_studio: "Studio DAW",
-    nav_admin: "Mon Panneau",
     hero_tag: "SALLE DE RÉPÉTITION INTIME • ZÉRO LATENCE",
     hero_title: 'Enregistrez en Direct. <span class="accent-warm">Fusion Organique.</span>',
     hero_subtitle: 'Station de travail ultralégère inspirée de REAPER et de la chaleur Tiny Desk. Explorez <span id="hero-inst-count">30</span> instruments ethniques, la microtonalité et la production multipiste audio.',
@@ -654,7 +651,6 @@ function togglePlayPause() {
     state.isPlaying = true;
     document.getElementById("btn-play-pause").textContent = "⏸ Pausa";
     document.getElementById("btn-play-pause").classList.add("active-play");
-    syncAndPlayVideos();
     syncAndPlayImportedAudios();
     startSequencerLoop();
   }
@@ -2298,21 +2294,52 @@ async function uploadSampleToServer() {
   fb.textContent = data.mensaje ? `✅ ${data.mensaje}` : data.error;
 }
 
+function openNewStyleModal() {
+  document.getElementById("new-style-modal").classList.remove("hidden");
+}
+
+function closeNewStyleModal() {
+  document.getElementById("new-style-modal").classList.add("hidden");
+}
+
 async function createNewMusicalStyle() {
   const nombre = document.getElementById("new-style-name").value.trim();
-  if (!nombre) return showToast("Escribe un nombre para el estilo");
-  await fetch(`${BACKEND_URL}/api/estilos`, {
+  if (!nombre) return showToast("⚠ Escribe un nombre para el nuevo estilo");
+
+  const bpm_base = Math.max(40, Math.min(240, Number(document.getElementById("new-style-bpm").value) || 105));
+  const compas = document.getElementById("new-style-compas")?.value || "4/4";
+  const escala_cuantizacion = document.getElementById("new-style-scale").value;
+  const rawTracks = document.getElementById("new-style-tracks").value
+    .split(",")
+    .map(s => s.trim())
+    .filter(Boolean);
+
+  const newStyleObj = {
+    id: Date.now(),
+    nombre,
+    bpm_base,
+    escala_cuantizacion,
+    compas,
+    swing_porcentaje: compas === "6/8" ? 14 : 10,
+    fx_sugeridos: { autowah: false, flanger: false, delay: "1/8", reverb: "Sala" },
+    plantilla_pistas: rawTracks.length > 0 ? rawTracks : ["Quena", "Charango", "Kultrún"]
+  };
+
+  // Guardar inmediatamente en catálogo local y respaldar
+  state.catalog.estilos_musicales.push(newStyleObj);
+  saveCatalogToLocalBackup();
+  renderStylesSelectors();
+  closeNewStyleModal();
+
+  // Sincronizar también en la nube (Render) en segundo plano
+  fetch(`${BACKEND_URL}/api/estilos`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      nombre,
-      bpm_base: Number(document.getElementById("new-style-bpm").value) || 100,
-      escala_cuantizacion: document.getElementById("new-style-scale").value,
-      plantilla_pistas: document.getElementById("new-style-tracks").value.split(",").map(s => s.trim()).filter(Boolean)
-    })
-  });
-  await syncWithBackend();
-  showToast(`🎼 Estilo "${nombre}" guardado`);
+    body: JSON.stringify(newStyleObj)
+  }).catch(() => {});
+
+  showToast(`🎼 Estilo "${nombre}" creado y añadido`);
+  loadStyleAndOpenStudio(newStyleObj.id);
 }
 
 async function saveCurrentProject() {

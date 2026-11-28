@@ -24,11 +24,11 @@
     </div>
 
 
-    <nav class="main-nav">
-<button class="nav-btn active" data-view="landing" onclick="switchView('landing')" data-i18n="nav_home">Tiny Desk</button>
- <button class="nav-btn" data-view="studio" onclick="switchView('studio')" data-i18n="nav_studio">Estudio DAW</button>
-      <button class="nav-btn" data-view="admin" onclick="switchView('admin')" data-i18n="nav_admin">Mi Panel</button>
-    </nav>
+<nav class="main-nav">
+  <button class="nav-btn active" data-view="landing" onclick="switchView('landing')" data-i18n="nav_home">Tiny Desk</button>
+  <button class="nav-btn" data-view="studio" onclick="switchView('studio')" data-i18n="nav_studio">Estudio DAW</button>
+</nav>
+
 
     <div class="nav-actions">
       <div id="backend-status" class="status-pill status-checking" title="Estado del servidor Render">
@@ -48,30 +48,36 @@
         <img src="logo-ethnoreaper.jpg" alt="EthnoReaper Studio" style="width:100%; max-width:760px; height:auto; max-height:420px; object-fit:contain; border-radius:14px; border:1px solid var(--amber-primary); background:#14110f; box-shadow:0 10px 30px rgba(0,0,0,0.55);" />
       </div>
 
-      <div class="hero-content">
-        <span class="hero-tag" data-i18n="hero_tag">SALA DE ENSAYO ÍNTIMA • LATENCIA CERO</span>
-        <h2 data-i18n="hero_title">Graba en Vivo. <span class="accent-warm">Fusión Orgánica.</span></h2>
-        <p class="hero-subtitle" data-i18n="hero_subtitle">
-        Estación de trabajo ultraliviana inspirada en la eficiencia de REAPER y la calidez de un concierto acústico Tiny Desk. Explora <span id="hero-inst-count">30</span> instrumentos étnicos, microtonalidad y producción multipista de audio en tu navegador.</p>
-    <div class="hero-buttons">
-          <button class="btn-primary-warm" onclick="switchView('studio')" data-i18n="hero_cta_studio">Abrir Estudio DAW</button>
-          <button class="btn-secondary-warm" onclick="toggleShortcutsModal(true)" data-i18n="hero_cta_shortcuts">Atajos REAPER (?)</button>
+        <div class="hero-content">
+          <span class="hero-tag" data-i18n="hero_tag">SALA DE ENSAYO ÍNTIMA • LATENCIA CERO</span>
+          <h2 data-i18n="hero_title">Graba en Vivo. <span class="accent-warm">Fusión Orgánica.</span></h2>
+          <p class="hero-subtitle" data-i18n="hero_subtitle">
+            Estación de trabajo ultraliviana inspirada en la eficiencia de REAPER y la calidez de un concierto acústico Tiny Desk. Explora <span id="hero-inst-count">30</span> instrumentos étnicos, microtonalidad y producción multipista de audio en tu navegador.
+          </p>
+          <div class="hero-buttons">
+            <button class="btn-primary-warm" onclick="switchView('studio')" data-i18n="hero_cta_studio">Abrir Estudio DAW</button>
+            <button class="btn-secondary-warm" onclick="toggleShortcutsModal(true)" data-i18n="hero_cta_shortcuts">Atajos REAPER (?)</button>
+          </div>
         </div>
-      </div>
 
-      <div class="hero-presets-card">
-        <h3 data-i18n="quick_jam_title">Plantillas de Sesión Instantánea</h3>
-        <p class="muted-text" data-i18n="quick_jam_desc">Elige un estilo para cargar pistas, BPM, escala y efectos automáticamente:</p>
-        <div id="landing-styles-grid" class="styles-mini-grid"></div>
-      </div>
-    </section>
-
-    <section class="catalog-explorer">
-      <div class="section-header-row">
-        <div>
-          <h3 data-i18n="catalog_title">Catálogo de Instrumentos Étnicos y Aborígenes</h3>
-          <p class="muted-text" data-i18n="catalog_subtitle">Haz clic en "Audicionar" para escuchar la nota raíz o "Enviar al Estudio" para crear una pista.</p>
+        <div class="hero-presets-card">
+          <h3 data-i18n="quick_jam_title">Plantillas de Sesión Instantánea</h3>
+          <p class="muted-text" data-i18n="quick_jam_desc">Elige un estilo para cargar pistas, BPM, escala y efectos automáticamente:</p>
+          <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-top:0.6rem;">
+            <button class="btn-primary-warm btn-xs" onclick="openNewStyleModal()">+ Crear Nuevo Estilo Musical</button>
+            <button class="btn-secondary-warm btn-xs" onclick="exportFullCatalogJson()" title="Descargar respaldo JSON">⬇ Respaldar Catálogo</button>
+          </div>
+          <div id="landing-styles-grid" class="styles-mini-grid"></div>
         </div>
+      </section>
+
+      <section class="catalog-explorer">
+        <div class="section-header-row">
+          <div>
+            <h3 data-i18n="catalog_title">Catálogo de Instrumentos Étnicos y Aborígenes</h3>
+            <p class="muted-text" data-i18n="catalog_subtitle">Haz clic en "Audicionar" para escuchar la nota raíz o "+ Al Estudio" para crear una pista.</p>
+          </div>
+
         <div class="catalog-filters">
           <input type="text" id="catalog-search" class="warm-input" placeholder="Buscar Trompe, Quena, Didgeridoo..." oninput="renderCatalog()" />
           <select id="catalog-category-filter" class="warm-select" onchange="renderCatalog()">
@@ -344,75 +350,6 @@
     </div>
   </main>
 
-  <main id="view-admin" class="view-section">
-    <div class="admin-container">
-      <div class="admin-header">
-        <h2>⚙ Mi Panel — Gestión de Catálogo y Servidores</h2>
-        <p class="muted-text">Administra tus instrumentos, carga muestras WAV/SF2, busca en Freesound API v2 o importa bloques JSON masivos.</p>
-      </div>
-
-      <div class="admin-grid">
-        <div class="admin-card">
-          <h3>📥 Gestor de Importación y Respaldo JSON</h3>
-          <p class="muted-text">Pega aquí cualquier paquete JSON con <code>instrumentos</code> o <code>estilos_musicales</code> para fusionarlo sin duplicados.</p>
-          <textarea id="json-import-textarea" class="warm-textarea" rows="8" placeholder='{"instrumentos": [...], "estilos_musicales": [...]}'></textarea>
-          <div class="admin-btn-row">
-            <button class="btn-primary-warm" onclick="importMassJson()">⬆ Importar JSON al Catálogo</button>
-            <button class="btn-secondary-warm" onclick="exportFullCatalogJson()">⬇ Descargar Respaldo Completo (.json)</button>
-          </div>
-          <div id="json-import-feedback" class="feedback-msg"></div>
-        </div>
-
-        <div class="admin-card">
-          <h3>🌍 Buscador Freesound API v2 (Samples Reales)</h3>
-          <p class="muted-text">Busca muestras reales con licencia Creative Commons y agrégalas directo a tu catálogo.</p>
-          <div class="search-bar-inline">
-            <input type="text" id="freesound-query-input" class="warm-input" placeholder="Ej: quena flute, jaw harp, didgeridoo..." value="kalimba note" />
-            <button class="btn-primary-warm" onclick="searchFreesoundSamples()">🔍 Buscar</button>
-          </div>
-          <input type="password" id="freesound-local-key" class="warm-input mt-sm" placeholder="Opcional: Tu Freesound API Key (si no está en Render)" />
-          <div id="freesound-results-list" class="freesound-results"></div>
-        </div>
-
-        <div class="admin-card">
-          <h3>🎻 Subir SoundFont (.sf2) o Sample (.wav/.mp3)</h3>
-          <p class="muted-text">Sube archivos a tu servidor en Render (<code>://onrender.com</code>).</p>
-          <div class="upload-group">
-            <label>Archivo SoundFont (.sf2):</label>
-            <input type="file" id="sf2-file-input" accept=".sf2" />
-            <button class="btn-secondary-warm btn-sm" onclick="uploadSf2ToServer()">Subir .SF2</button>
-          </div>
-          <hr class="warm-divider" />
-          <div class="upload-group">
-            <label>Sample de Audio (.wav, .flac, .mp3):</label>
-            <input type="file" id="sample-file-input" accept=".wav,.flac,.mp3,.ogg" />
-            <button class="btn-secondary-warm btn-sm" onclick="uploadSampleToServer()">Subir Sample</button>
-          </div>
-          <div id="upload-feedback" class="feedback-msg"></div>
-        </div>
-
-        <div class="admin-card">
-          <h3>🎼 Crear Nuevo Estilo Musical</h3>
-          <div class="form-stack">
-            <input type="text" id="new-style-name" class="warm-input" placeholder="Nombre del estilo (ej: Cumbia Psicodélica)" />
-            <div class="form-row-2">
-              <input type="number" id="new-style-bpm" class="warm-input" placeholder="BPM (ej: 96)" value="96" />
-              <select id="new-style-scale" class="warm-select">
-                <option value="Pentatónica Menor">Pentatónica Menor</option>
-                <option value="Mixolidia">Mixolidia</option>
-                <option value="Dórica">Dórica</option>
-                <option value="Frigia">Frigia</option>
-                <option value="Cromática">Cromática</option>
-              </select>
-            </div>
-            <input type="text" id="new-style-tracks" class="warm-input" placeholder="Instrumentos separados por coma (ej: Quena, Bongó, Charango)" />
-            <button class="btn-primary-warm" onclick="createNewMusicalStyle()">+ Guardar Estilo Musical</button>
-          </div>
-        </div>
-      </div>
-    </div>
-  </main>
-
   <div id="shortcuts-modal" class="modal-backdrop hidden" onclick="if(event.target===this) toggleShortcutsModal(false)">
     <div class="modal-box">
       <div class="modal-header">
@@ -568,6 +505,56 @@
       </div>
 
       <div id="export-progress-status" class="feedback-msg" style="margin-top: 0.85rem; font-family: var(--font-mono);"></div>
+    </div>
+  </div>
+
+    <!-- MODAL: CREAR NUEVO ESTILO MUSICAL (DESDE INICIO / TINY DESK) -->
+  <div id="new-style-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeNewStyleModal()">
+    <div class="modal-box" style="max-width: 540px;">
+      <div class="modal-header">
+        <h3>🎼 Crear Nuevo Estilo Musical</h3>
+        <button class="btn-icon" onclick="closeNewStyleModal()">✕</button>
+      </div>
+      <p class="muted-text" style="margin-bottom: 0.9rem;">
+        Define el nombre, BPM, escala, compás e instrumentos base. Se agregará al instante a las plantillas de Inicio y al Estudio DAW.
+      </p>
+      <div class="form-stack">
+        <input type="text" id="new-style-name" class="warm-input" placeholder="Nombre del estilo (ej: Cueca Cósmica Elqui, Dub Mapuche)" />
+        <div class="form-row-2">
+          <div>
+            <label class="small-label">BPM Base:</label>
+            <input type="number" id="new-style-bpm" class="warm-input full-width" value="105" min="40" max="240" />
+          </div>
+          <div>
+            <label class="small-label">Compás:</label>
+            <select id="new-style-compas" class="warm-select full-width">
+              <option value="4/4" selected>4/4 (Binario)</option>
+              <option value="6/8">6/8 (Cueca / Landó / Ternario)</option>
+              <option value="3/4">3/4 (Vals / Folclore)</option>
+              <option value="7/8">7/8 (Oriental / Asimétrico)</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="small-label">Escala de Cuantización:</label>
+          <select id="new-style-scale" class="warm-select full-width">
+            <option value="Pentatónica Menor">Pentatónica Menor (Andina)</option>
+            <option value="Pentatónica Mayor">Pentatónica Mayor</option>
+            <option value="Mixolidia">Mixolidia (Funk Étnico)</option>
+            <option value="Dórica">Dórica (Ambient / Dub)</option>
+            <option value="Frigia">Frigia (Trance / Ritual)</option>
+            <option value="Maqam Hijaz">Maqam Hijaz (Árabe / Microtonal)</option>
+            <option value="Raga Bhairav">Raga Bhairav (India)</option>
+            <option value="Pelog">Pelog (Gamelán / Indonesia)</option>
+            <option value="Cromática">Cromática (12 notas)</option>
+          </select>
+        </div>
+        <div>
+          <label class="small-label">Instrumentos de la plantilla (separados por coma):</label>
+          <input type="text" id="new-style-tracks" class="warm-input full-width" placeholder="Ej: Quena, Charango, Bombo Legüero, Contrabajo Pizzicato" />
+        </div>
+        <button class="btn-primary-warm" onclick="createNewMusicalStyle()">+ Guardar Estilo y Cargar en Estudio</button>
+      </div>
     </div>
   </div>
 
