@@ -243,7 +243,8 @@
       <section class="editor-center">
         <div class="editor-tabs">
           <button class="editor-tab active" data-tab="pianoroll" onclick="switchEditorTab('pianoroll')">🎹 Piano Roll &amp; Secuenciador</button>
-         /div>
+        /div>
+
 
         <div id="tab-pianoroll" class="editor-tab-content active">
           <div class="pianoroll-toolbar">
@@ -277,68 +278,6 @@
           </div>
         </div>
 
-        <div id="tab-video" class="editor-tab-content">
-          <div class="video-studio-layout">
-            <div class="video-monitor-box">
-              <div class="video-stage">
-                <video id="video-player-1" class="stage-video active-cam" playsinline muted></video>
-                <video id="video-player-2" class="stage-video" playsinline muted></video>
-                <video id="video-player-3" class="stage-video" playsinline muted></video>
-                <div id="tinydesk-lower-third" class="lower-third-overlay">
-                  <span class="lt-badge">TINY DESK SESSION</span>
-                  <h4 id="lt-artist-name">Ensamble EthnoReaper</h4>
-                  <p id="lt-track-info">Sesión en Vivo • Toma 1</p>
-                </div>
-              </div>
-
-              <div class="video-switcher-bar">
-                <span>Cámara Activa:</span>
-                <button class="cam-btn active" onclick="selectActiveVideoTrack(0)">Cam 1 (Plano General)</button>
-                <button class="cam-btn" onclick="selectActiveVideoTrack(1)">Cam 2 (Detalle Inst.)</button>
-                <button class="cam-btn" onclick="selectActiveVideoTrack(2)">Cam 3 (Percusión)</button>
-                <label class="checkbox-inline">
-                  <input type="checkbox" id="tinydesk-lut-toggle" checked onchange="toggleTinyDeskFilter(this.checked)" /> Filtro Cálido Tiny Desk
-                </label>
-              </div>
-            </div>
-
-            <div class="video-tracks-controls">
-              <h4>📹 Pistas de Video Sincronizadas (Máx. 3)</h4>
-              <p class="muted-text">Sube hasta 3 videos MP4/WebM o graba con tu webcam. Se sincronizan al reloj maestro del DAW y puedes cortarlos con la tecla <strong>S</strong>.</p>
-
-              <div class="video-slot-card">
-                <strong>Pista Video 1 (Cam 1)</strong>
-                <div class="slot-actions">
-                  <input type="file" accept="video/mp4,video/webm" onchange="loadVideoFile(0, this.files)" />
-                  <button class="btn-danger btn-xs" onclick="toggleWebcamRecord(0)">🎥 Grabar Webcam</button>
-                </div>
-              </div>
-
-              <div class="video-slot-card">
-                <strong>Pista Video 2 (Cam 2)</strong>
-                <div class="slot-actions">
-                  <input type="file" accept="video/mp4,video/webm" onchange="loadVideoFile(1, this.files)" />
-                  <button class="btn-danger btn-xs" onclick="toggleWebcamRecord(1)">🎥 Grabar Webcam</button>
-                </div>
-              </div>
-
-              <div class="video-slot-card">
-                <strong>Pista Video 3 (Cam 3)</strong>
-                <div class="slot-actions">
-                  <input type="file" accept="video/mp4,video/webm" onchange="loadVideoFile(2, this.files)" />
-                  <button class="btn-danger btn-xs" onclick="toggleWebcamRecord(2)">🎥 Grabar Webcam</button>
-                </div>
-              </div>
-
-              <div class="lower-third-editor">
-                <h5>🏷 Rótulos y Créditos Tiny Desk</h5>
-                <input type="text" id="credit-artist-input" class="warm-input" placeholder="Nombre del Artista / Ensamble" oninput="updateLowerThird()" />
-                <input type="text" id="credit-song-input" class="warm-input" placeholder="Título de la Obra / Instrumentos" oninput="updateLowerThird()" />
-                <button id="btn-export-tinydesk-video" class="btn-primary-warm full-width" style="grid-column: 1 / -1; margin-top: 0.4rem;" onclick="toggleTinyDeskVideoExport()">🎬 Grabar y Exportar Video Tiny Desk (.webm)</button>
-              </div>
-            </div>
-          </div>
-        </div>
       </section>
       <aside class="fx-rack-panel">
         <div class="panel-header">
