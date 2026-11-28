@@ -461,20 +461,20 @@ function createTrackFxChain(ctx, destNode, trackFx) {
 
   return inputNode;
 }
+function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, durationSec, volume = 0.8, pan = 0, autotuneAmt = 0) {
+  const effectiveMidi = autotuneAmt > 0 ? quantizeMidiToActiveScale(midiNote) : midiNote;
 
-function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, durationSec, volume = 0.8, pan = 0) {
-    // SI EL INSTRUMENTO TIENE SAMPLES REALES CARGADOS, USAR MULTISAMPLER AFINADO
+  // SI EL INSTRUMENTO TIENE SAMPLES REALES CARGADOS, USAR MULTISAMPLER AFINADO
   if (Array.isArray(instrument.customSamples) && instrument.customSamples.length > 0 && instrument._decodedBuffers) {
     const validSamples = instrument.customSamples
       .map((s, idx) => ({ ...s, buffer: instrument._decodedBuffers[idx] }))
       .filter(s => s.buffer);
 
     if (validSamples.length > 0) {
-      // Buscar la muestra grabada más cercana a la nota MIDI solicitada
       let closest = validSamples[0];
-      let minDiff = Math.abs(midiNote - closest.midi);
+      let minDiff = Math.abs(effectiveMidi - closest.midi);
       for (const s of validSamples) {
-        const diff = Math.abs(midiNote - s.midi);
+        const diff = Math.abs(effectiveMidi - s.midi);
         if (diff < minDiff) {
           minDiff = diff;
           closest = s;
@@ -484,17 +484,23 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
       const source = ctx.createBufferSource();
       source.buffer = closest.buffer;
 
-      // Ajustar afinación exacta: compensar desviación en cents del instrumento artesanal + distancia MIDI + afinación global Hz
-      const targetFreq = midiToFreq(midiNote);
+      const targetFreq = midiToFreq(effectiveMidi);
       const ratio = targetFreq / closest.freq;
-      source.playbackRate.setValueAtTime(ratio, startTime);
+      if (autotuneAmt > 0) {
+        const detuneOffset = autotuneAmt >= 80 ? 0.965 : 0.985;
+        const retuneTime = autotuneAmt >= 80 ? 0.025 : 0.075;
+        source.playbackRate.setValueAtTime(ratio * detuneOffset, startTime);
+        source.playbackRate.exponentialRampToValueAtTime(ratio, startTime + retuneTime);
+      } else {
+        source.playbackRate.setValueAtTime(ratio, startTime);
+      }
 
       const adsr = instrument.envolvente_adsr || { attack: 0.01, decay: 0.3, sustain: 0.8, release: 0.35 };
       const envGain = ctx.createGain();
       const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
       if (panner) panner.pan.setValueAtTime(pan, startTime);
 
-    const peakGain = Math.max(0.001, volume * 0.55);
+      const peakGain = Math.max(0.001, volume * 0.55);
       const releaseStart = startTime + Math.max(durationSec, 0.15);
       const endRelease = releaseStart + adsr.release;
 
@@ -517,7 +523,7 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
     }
   }
 
- const freq = midiToFreq(midiNote);
+  const freq = midiToFreq(effectiveMidi);
   const adsr = instrument.envolvente_adsr || { attack: 0.01, decay: 0.3, sustain: 0.5, release: 0.3 };
   const timbre = instrument.timbre || "pluck_warm";
 
@@ -525,24 +531,13 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
   const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
   if (panner) panner.pan.setValueAtTime(pan, startTime);
 
-const timbreGainTrim = {
-  jawharp: 0.30,
-  sitar_buzz: 0.32,
-  horn_drone: 0.34,
-  drum_deep: 0.52,
-  drum_slap: 0.50,
-  udu_pot: 0.52,
-  flute_breath: 0.46,
-  flute_warm: 0.46,
-  kalimba_bell: 0.48,
-  pluck_bright: 0.44,
-  pluck_warm: 0.45,
-  bowed_warm: 0.44,
-  bass_upright: 0.52
-};
-const baseTrim = timbreGainTrim[timbre] || 0.45;
-const peakGain = Math.max(0.001, volume * baseTrim);
-
+  const timbreGainTrim = {
+    jawharp: 0.30, sitar_buzz: 0.32, horn_drone: 0.34,
+    drum_deep: 0.52, drum_slap: 0.50, udu_pot: 0.52,
+    flute_breath: 0.46, flute_warm: 0.46, kalimba_bell: 0.48,
+    pluck_bright: 0.44, pluck_warm: 0.45, bowed_warm: 0.44, bass_upright: 0.52
+  };
+  const peakGain = Math.max(0.001, volume * (timbreGainTrim[timbre] || 0.45));
   const sustainLevel = Math.max(0.001, peakGain * adsr.sustain);
   const endAttack = startTime + adsr.attack;
   const endDecay = endAttack + adsr.decay;
@@ -562,14 +557,12 @@ const peakGain = Math.max(0.001, volume * baseTrim);
     envGain.connect(destNode);
   }
 
-  // Auto-Wah sweep si está encendido
   if (ctx === audioCtx && document.getElementById("fx-autowah-on")?.checked) {
     autoWahFilter.frequency.setValueAtTime(350, startTime);
     autoWahFilter.frequency.exponentialRampToValueAtTime(2400, startTime + 0.14);
     autoWahFilter.frequency.exponentialRampToValueAtTime(500, endRelease);
   }
 
-  // Motor acústico según familia del instrumento
   if (timbre === "drum_deep" || timbre === "drum_slap" || timbre === "udu_pot") {
     const osc = ctx.createOscillator();
     osc.type = "sine";
@@ -594,41 +587,55 @@ const peakGain = Math.max(0.001, volume * baseTrim);
     filter.frequency.exponentialRampToValueAtTime(freq * 2, endRelease);
     osc1.connect(filter);
     osc2.connect(filter);
-filter.connect(envGain);
-osc1.start(startTime);
-osc2.start(startTime);
-osc1.stop(endRelease + 0.05);
-osc2.stop(endRelease + 0.05);
-} else if (timbre === "flute_breath" || timbre === "flute_warm" || timbre === "horn_drone") {
-const osc = ctx.createOscillator();
-const filter = ctx.createBiquadFilter();
-osc.type = timbre === "horn_drone" ? "sawtooth" : "triangle";
-osc.frequency.setValueAtTime(freq, startTime);
-filter.type = "lowpass";
-filter.frequency.setValueAtTime(timbre === "horn_drone" ? freq * 4.5 : freq * 3.2, startTime);
-osc.connect(filter);
-filter.connect(envGain);
-osc.start(startTime);
-osc.stop(endRelease + 0.05);
-} else {
-// Cuerdas pulsadas, Kalimba, Koto, Charango, Contrabajo
-const osc = ctx.createOscillator();
-const overtone = ctx.createOscillator();
-const overGain = ctx.createGain();
-osc.type = timbre === "kalimba_bell" ? "sine" : "triangle";
-overtone.type = "sine";
-osc.frequency.setValueAtTime(freq, startTime);
-overtone.frequency.setValueAtTime(freq * 2, startTime);
-overGain.gain.value = 0.25;
-osc.connect(envGain);
-overtone.connect(overGain);
-overGain.connect(envGain);
-osc.start(startTime);
-overtone.start(startTime);
-osc.stop(endRelease + 0.05);
-overtone.stop(endRelease + 0.05);
+    filter.connect(envGain);
+    osc1.start(startTime);
+    osc2.start(startTime);
+    osc1.stop(endRelease + 0.05);
+    osc2.stop(endRelease + 0.05);
+  } else if (timbre === "flute_breath" || timbre === "flute_warm" || timbre === "horn_drone") {
+    const osc = ctx.createOscillator();
+    const filter = ctx.createBiquadFilter();
+    osc.type = timbre === "horn_drone" ? "sawtooth" : "triangle";
+    if (autotuneAmt > 0) {
+      const startFactor = autotuneAmt >= 80 ? 0.96 : 0.982;
+      const snapSec = autotuneAmt >= 80 ? 0.025 : 0.07;
+      osc.frequency.setValueAtTime(freq * startFactor, startTime);
+      osc.frequency.exponentialRampToValueAtTime(freq, startTime + snapSec);
+    } else {
+      osc.frequency.setValueAtTime(freq, startTime);
+    }
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(timbre === "horn_drone" ? freq * 4.5 : freq * 3.2, startTime);
+    osc.connect(filter);
+    filter.connect(envGain);
+    osc.start(startTime);
+    osc.stop(endRelease + 0.05);
+  } else {
+    const osc = ctx.createOscillator();
+    const overtone = ctx.createOscillator();
+    const overGain = ctx.createGain();
+    osc.type = timbre === "kalimba_bell" ? "sine" : "triangle";
+    overtone.type = "sine";
+    if (autotuneAmt > 0) {
+      const startFactor = autotuneAmt >= 80 ? 0.96 : 0.982;
+      const snapSec = autotuneAmt >= 80 ? 0.025 : 0.07;
+      osc.frequency.setValueAtTime(freq * startFactor, startTime);
+      osc.frequency.exponentialRampToValueAtTime(freq, startTime + snapSec);
+    } else {
+      osc.frequency.setValueAtTime(freq, startTime);
+    }
+    overtone.frequency.setValueAtTime(freq * 2, startTime);
+    overGain.gain.value = 0.25;
+    osc.connect(envGain);
+    overtone.connect(overGain);
+    overGain.connect(envGain);
+    osc.start(startTime);
+    overtone.start(startTime);
+    osc.stop(endRelease + 0.05);
+    overtone.stop(endRelease + 0.05);
+  }
 }
-}
+
 function auditionInstrument(instId) {
 initAudioEngine();
 const inst = state.catalog.instrumentos.find(i => i.id === instId);
@@ -728,7 +735,7 @@ function startSequencerLoop() {
         const trackDest = createTrackFxChain(audioCtx, autoWahFilter, track.fx);
       notesAtStep.forEach(n => {
         const inst = state.catalog.instrumentos.find(i => i.id === track.instrumentId) || state.catalog.instrumentos[0];
-        triggerInstrumentVoice(audioCtx, trackDest, inst, n.midi, audioCtx.currentTime, stepSec * (n.len || 1), track.volume, track.pan);
+triggerInstrumentVoice(audioCtx, trackDest, inst, n.midi, audioCtx.currentTime, stepSec * (n.len || 1), track.volume, track.pan, track.fx?.autotune || 0);
       });
     });
 
@@ -777,6 +784,7 @@ function addNewTrack(instrumentId = null) {
       reverb: 0.15,
       delay: 0,
       echo: 0,
+      autotune: 0,
       autowah: false,
       flanger: false
     }
@@ -805,7 +813,7 @@ function renderTracksTCP() {
     const anySolo = isAnyTrackSoloed();
     const div = document.createElement("div");
     const isEffectivelyMuted = track.muted || (anySolo && !track.solo);
-    const hasActiveFx = track.fx.reverb > 0 || track.fx.delay > 0 || track.fx.echo > 0 || track.fx.autowah || track.fx.flanger;
+    const hasActiveFx = track.fx.reverb > 0 || track.fx.delay > 0 || track.fx.echo > 0 || track.fx.autotune > 0 || track.fx.autowah || track.fx.flanger;
 
     div.className = `track-tcp ${track.id === state.activeTrackId ? "selected" : ""}`;
     div.style.opacity = isEffectivelyMuted ? "0.52" : "1";
@@ -856,7 +864,11 @@ function renderTracksTCP() {
 
       ${track.fxOpen ? `
       <div class="track-fx-drawer">
-        <div class="fx-drawer-title">🎛 FX Canal: ${track.name}</div>
+                <div class="fx-drawer-title">🎛 FX Canal: ${track.name}</div>
+        <label class="fx-row-item" title="0% = Natural | 100% = Corrección exacta a la escala activa">
+          <span>🎯 Auto-Tune</span>
+          <input type="range" min="0" max="100" step="10" value="${track.fx.autotune || 0}" oninput="updateTrackFx(${track.id}, 'autotune', this.value)" />
+        </label>
         <label class="fx-row-item">
           <span>🌊 Reverb</span>
           <input type="range" min="0" max="0.8" step="0.05" value="${track.fx.reverb}" oninput="updateTrackFx(${track.id}, 'reverb', this.value)" />
@@ -1074,7 +1086,7 @@ if (!activeTrack) return;
 initAudioEngine();
 activeTrack.notes.push({ midi, step: c, len: 2 });
 const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos;
-triggerInstrumentVoice(audioCtx, autoWahFilter, inst, midi, audioCtx.currentTime, 0.25, activeTrack.volume, activeTrack.pan);
+triggerInstrumentVoice(audioCtx, autoWahFilter, inst, midi, audioCtx.currentTime, 0.25, activeTrack.volume, activeTrack.pan, activeTrack.fx?.autotune || 0);
 renderPianoRoll();
 });
 layer.add(cell);
@@ -1139,7 +1151,7 @@ function playLiveNoteOffset(offset) {
   const midi = (state.baseOctave + 1) * 12 + offset;
   const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
   const trackDest = createTrackFxChain(audioCtx, autoWahFilter, activeTrack.fx);
-  triggerInstrumentVoice(audioCtx, trackDest, inst, midi, audioCtx.currentTime, 0.35, activeTrack.volume, activeTrack.pan);
+triggerInstrumentVoice(audioCtx, trackDest, inst, midi, audioCtx.currentTime, 0.35, activeTrack.volume, activeTrack.pan, activeTrack.fx?.autotune || 0);
 
   if (state.isRecordingMidi && state.isPlaying) {
     activeTrack.notes.push({ midi, step: state.currentStep, len: 2 });
@@ -1395,11 +1407,11 @@ async function toggleHumToMidi() {
             lastCapturedNote = newNote;
 
             // Pre-escucha instantánea con el instrumento étnico seleccionado
-            const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos;
+            const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
             const trackDest = createTrackFxChain(audioCtx, autoWahFilter, activeTrack.fx);
-            triggerInstrumentVoice(audioCtx, trackDest, inst, quantizedMidi, audioCtx.currentTime, 0.18, activeTrack.volume * 0.75, activeTrack.pan);
+            const atVal = activeTrack.fx?.autotune || 0;
+            triggerInstrumentVoice(audioCtx, trackDest, inst, quantizedMidi, audioCtx.currentTime, 0.18, activeTrack.volume * 0.75, activeTrack.pan, atVal);
           }
-
           activeTrack.notes = [...humBaseNotesSnapshot, ...humDetectedNotes];
           state.currentStep = currentGridStep;
           renderPianoRoll();
@@ -1790,8 +1802,9 @@ async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
     if (track.muted || (anySolo && !track.solo)) return;
     const inst = state.catalog.instrumentos.find(i => i.id === track.instrumentId) || state.catalog.instrumentos[0];
     const trackDest = createTrackFxChain(offlineCtx, fxBus, track.fx);
+    const atVal = track.fx?.autotune || 0;
     track.notes.forEach(n => {
-      triggerInstrumentVoice(offlineCtx, trackDest, inst, n.midi, n.step * stepSec, stepSec * (n.len || 1), track.volume, track.pan);
+      triggerInstrumentVoice(offlineCtx, trackDest, inst, n.midi, n.step * stepSec, stepSec * (n.len || 1), track.volume, track.pan, atVal);
     });
   });
 
@@ -2926,6 +2939,7 @@ async function handleInstrumentSamplesUpload(fileList) {
     }
   }
 }
+
 function previewCustomSample(instId, idx) {
   initAudioEngine();
   const inst = state.catalog.instrumentos.find(i => i.id === instId);
@@ -3002,11 +3016,12 @@ window.addEventListener("DOMContentLoaded", () => {
           const [status, note, velocity] = msg.data;
           if ((status & 0xf0) === 0x90 && velocity > 0) {
             initAudioEngine();
-            const activeTrack = state.tracks.find(t => t.id === state.activeTrackId);
+                       const activeTrack = state.tracks.find(t => t.id === state.activeTrackId);
             if (!activeTrack) return;
-            const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
-            triggerInstrumentVoice(audioCtx, autoWahFilter, inst, note, audioCtx.currentTime, 0.35, (velocity / 127) * activeTrack.volume, activeTrack.pan);
-            if (state.isRecordingMidi && state.isPlaying) {
+             const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
+              const atVal = activeTrack.fx?.autotune || 0;
+              triggerInstrumentVoice(audioCtx, autoWahFilter, inst, note, audioCtx.currentTime, 0.35, (velocity / 127) * activeTrack.volume, activeTrack.pan, atVal);
+              if (state.isRecordingMidi && state.isPlaying) {
               activeTrack.notes.push({ midi: note, step: state.currentStep, len: 2 });
               renderPianoRoll();
             }
