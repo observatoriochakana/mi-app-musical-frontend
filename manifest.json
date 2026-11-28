@@ -9,9 +9,10 @@
   "orientation": "any",
   "icons": [
     {
-      "src": "https://flaticon.com",
+      "src": "/logo-ethnoreaper.jpg",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/jpeg"
     }
   ]
+
 }
