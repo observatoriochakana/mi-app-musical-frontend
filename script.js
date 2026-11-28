@@ -211,6 +211,10 @@ let reverbGain = null;
 let delayNode = null;
 let delayFeedback = null;
 let delayGain = null;
+let masterEchoDelay = null;
+let masterEchoFeedback = null;
+let masterEchoTone = null;
+let masterEchoGain = null;
 let autoWahFilter = null;
 let flangerDelay = null;
 let flangerLfo = null;
@@ -260,6 +264,21 @@ function initAudioEngine() {
 
   delayNode.connect(delayFeedback);
   delayFeedback.connect(delayNode);
+
+  // Eco Espacial Master (repetición larga con filtro cálido pasa-bajos)
+masterEchoDelay = audioCtx.createDelay(2.5);
+masterEchoDelay.delayTime.value = (60 / state.bpm) * 1.0;
+masterEchoFeedback = audioCtx.createGain();
+masterEchoFeedback.gain.value = 0.45;
+masterEchoTone = audioCtx.createBiquadFilter();
+masterEchoTone.type = "lowpass";
+masterEchoTone.frequency.value = 2400;
+masterEchoGain = audioCtx.createGain();
+masterEchoGain.gain.value = 0.15;
+
+masterEchoDelay.connect(masterEchoTone);
+masterEchoTone.connect(masterEchoFeedback);
+masterEchoFeedback.connect(masterEchoDelay);
 
   // Limitador Brickwall Master (-0.3 dBFS)
   masterLimiter = audioCtx.createDynamicsCompressor();
