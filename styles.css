@@ -565,3 +565,50 @@ box-shadow: 0 6px 18px rgba(0,0,0,0.5); font-size: 0.85rem;
   padding-top: 0.25rem;
   border-top: 1px dashed var(--border-warm);
 }
+
+/* BOTÓN FX POR PISTA Y CAJÓN DESPLEGABLE */
+.ms-btn.fx-active {
+  background: var(--sage-green);
+  color: #fff;
+  border-color: var(--sage-green);
+}
+
+.track-fx-drawer {
+  margin-top: 0.5rem;
+  padding: 0.55rem;
+  background: #14110f;
+  border: 1px solid var(--amber-primary);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.fx-drawer-title {
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--amber-primary);
+  margin-bottom: 0.15rem;
+}
+
+.fx-row-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+  gap: 0.5rem;
+}
+
+.fx-row-item input[type="range"] {
+  width: 55%;
+  accent-color: var(--amber-primary);
+}
+
+.fx-toggles-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  padding-top: 0.25rem;
+  border-top: 1px dashed var(--border-warm);
+}
