@@ -1180,13 +1180,14 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ==========================================================================
-// MOTOR "TARAREO / SILBIDO A INSTRUMENTO ÉTNICO" (HUM-TO-MIDI CUANTIZADO)
+// MOTOR "TARAREO / SILBIDO A INSTRUMENTO ÉTNICO" (HUM-TO-MIDI AVANZADO)
 // ==========================================================================
 let humStream = null;
 let humAnalyser = null;
 let humTimer = null;
 let isHummingToMidi = false;
 let humDetectedNotes = [];
+let humBaseNotesSnapshot = [];
 let humStartTimeMs = 0;
 
 function quantizeMidiToActiveScale(rawMidi) {
@@ -1210,11 +1211,62 @@ function quantizeMidiToActiveScale(rawMidi) {
   return bestMidi;
 }
 
+function getScaleHarmonyNote(midiNote, harmonyType) {
+  if (harmonyType === "none") return null;
+  if (harmonyType === "fifth") return Math.min(108, midiNote + 7);
+
+  // Tercera diatónica dentro de la escala activa (ej. Dúo de Zampoñas o Quenas)
+  const scaleObj = SCALES_MAP[state.scale] || SCALES_MAP["Pentatónica Menor"];
+  const intervals = Array.from(scaleObj.intervals).sort((a, b) => a - b);
+  if (intervals.length < 3) return Math.min(108, midiNote + 4);
+
+  const octBase = Math.floor(midiNote / 12) * 12;
+  const semitone = midiNote % 12;
+  const idx = intervals.indexOf(semitone);
+  if (idx === -1) return Math.min(108, midiNote + 3);
+
+  const targetIdx = (idx + 2) % intervals.length;
+  const octWrap = (idx + 2 >= intervals.length) ? 12 : 0;
+  return Math.min(108, octBase + intervals[targetIdx] + octWrap);
+}
+
+function runFourBeatPrecount() {
+  return new Promise((resolve) => {
+    const beatMs = (60 / state.bpm) * 1000;
+    let count = 0;
+    const btn = document.getElementById("btn-hum-to-midi");
+
+    const tick = () => {
+      if (!isHummingToMidi) return resolve(false);
+      count++;
+      if (count <= 4) {
+        if (btn) btn.textContent = `⏱ Pre-cuenta: ${count} / 4...`;
+        // Sonido audible de clic aunque el metrónomo global esté OFF
+        if (audioCtx) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.frequency.value = count === 1 ? 1250 : 880;
+          g.gain.setValueAtTime(0.28, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.06);
+          osc.connect(g);
+          g.connect(masterGain);
+          osc.start();
+          osc.stop(audioCtx.currentTime + 0.07);
+        }
+        setTimeout(tick, beatMs);
+      } else {
+        resolve(true);
+      }
+    };
+    tick();
+  });
+}
+
 async function toggleHumToMidi() {
   const btn = document.getElementById("btn-hum-to-midi");
   if (!btn) return;
 
-  // SI YA ESTÁ ESCUCHANDO -> FINALIZAR Y ESCRIBIR NOTAS MIDI EN LA PISTA ACTIVA
+  // SI YA ESTÁ GRABANDO -> DETENER, LIMPIAR VIBRATO, ARMONIZAR Y ESCRIBIR MIDI
   if (isHummingToMidi) {
     isHummingToMidi = false;
     clearInterval(humTimer);
@@ -1222,16 +1274,39 @@ async function toggleHumToMidi() {
       humStream.getTracks().forEach(t => t.stop());
       humStream = null;
     }
+    if (state.isPlaying) {
+      stopTransport();
+    }
     btn.textContent = "🎤 Tararear → MIDI";
     btn.classList.remove("btn-danger");
 
     const activeTrack = state.tracks.find(t => t.id === state.activeTrackId);
     if (activeTrack && humDetectedNotes.length > 0) {
-      activeTrack.notes = [...humDetectedNotes];
+      const cleanVibrato = document.getElementById("hum-clean-vibrato")?.checked;
+      const harmonyMode = document.getElementById("hum-harmonizer")?.value || "none";
+
+      // 1. Limpieza de micro-notas accidentales de vibrato (< 1 paso si hay otra pegada)
+      let finalNotes = cleanVibrato && humDetectedNotes.length > 2
+        ? humDetectedNotes.filter((n, idx) => n.len >= 2 || idx === 0 || idx === humDetectedNotes.length - 1)
+        : [...humDetectedNotes];
+
+      // 2. Armonizador instantáneo en 3ª o 5ª paralela dentro de la escala
+      if (harmonyMode !== "none") {
+        const harmonyNotes = [];
+        finalNotes.forEach(n => {
+          const harmMidi = getScaleHarmonyNote(n.midi, harmonyMode);
+          if (harmMidi !== null) {
+            harmonyNotes.push({ midi: harmMidi, step: n.step, len: n.len });
+          }
+        });
+        finalNotes = [...finalNotes, ...harmonyNotes];
+      }
+
+      activeTrack.notes = [...humBaseNotesSnapshot, ...finalNotes];
       renderPianoRoll();
-      showToast(`🎶 ¡${humDetectedNotes.length} notas MIDI creadas en "${activeTrack.name}" (${state.scale})!`);
+      showToast(`🎶 ¡${finalNotes.length} notas MIDI creadas en "${activeTrack.name}" (${state.scale})!`);
     } else {
-      showToast("⚠ No se detectó melodía. Intenta tararear más cerca del micrófono.");
+      showToast("⚠ No se detectó melodía. Prueba subir la sensibilidad del Mic.");
     }
     return;
   }
@@ -1251,20 +1326,39 @@ async function toggleHumToMidi() {
     humAnalyser.fftSize = 2048;
     micSrc.connect(humAnalyser);
 
-    isHummingToMidi = true;
-    humDetectedNotes = [];
-    humStartTimeMs = performance.now();
+    const recMode = document.getElementById("hum-rec-mode")?.value || "replace";
+    const usePrecount = document.getElementById("hum-precount")?.checked;
+    const playBacking = document.getElementById("hum-play-backing")?.checked;
+    const octaveShift = Number(document.getElementById("hum-octave-shift")?.value || 0);
+    const rmsThreshold = Number(document.getElementById("hum-sensitivity")?.value || 0.018);
 
-    btn.textContent = "⏹ Listo (Convertir a MIDI)";
-    btn.classList.add("btn-danger");
-
-    if (state.isMetronomeOn && !state.isPlaying) {
-      playMetronomeClick(true);
+    humBaseNotesSnapshot = recMode === "overdub" ? [...activeTrack.notes] : [];
+    if (recMode === "replace") {
+      activeTrack.notes = [];
+      renderPianoRoll();
     }
 
-    showToast(`🎙 Tararea o silba ahora... Cuantizando a escala: ${state.scale}`);
+    isHummingToMidi = true;
+    humDetectedNotes = [];
+    btn.classList.add("btn-danger");
 
-    const stepMs = (60 / state.bpm / 4) * 1000; // Duración de 1 semicorchea
+    // Pre-cuenta de 4 clics antes de grabar
+    if (usePrecount) {
+      const ok = await runFourBeatPrecount();
+      if (!ok) return;
+    }
+
+    // Reproducir pistas de acompañamiento si está activado
+    if (playBacking && !state.isPlaying) {
+      state.currentStep = 0;
+      togglePlayPause();
+    }
+
+    humStartTimeMs = performance.now();
+    btn.textContent = "⏹ Listo (Convertir a MIDI)";
+    showToast(`🎙 ¡Tararea o silba ahora! (${state.scale})`);
+
+    const stepMs = (60 / state.bpm / 4) * 1000;
     const timeBuf = new Float32Array(humAnalyser.fftSize);
     let lastCapturedNote = null;
 
@@ -1274,7 +1368,6 @@ async function toggleHumToMidi() {
       const elapsedMs = performance.now() - humStartTimeMs;
       const currentGridStep = Math.floor(elapsedMs / stepMs);
 
-      // Detener automáticamente al completar los 64 pasos (4 compases)
       if (currentGridStep >= state.totalSteps) {
         toggleHumToMidi();
         return;
@@ -1285,43 +1378,44 @@ async function toggleHumToMidi() {
       for (let i = 0; i < timeBuf.length; i++) rms += timeBuf[i] * timeBuf[i];
       rms = Math.sqrt(rms / timeBuf.length);
 
-      if (rms > 0.018) {
+      if (rms > rmsThreshold) {
         const fakeBuf = { sampleRate: audioCtx.sampleRate, getChannelData: () => timeBuf };
         const rawHz = detectPitchHz(fakeBuf);
 
-        // Filtrar rango vocal/silbido humano válido (75 Hz - 1350 Hz)
-        if (rawHz >= 75 && rawHz <= 1350) {
-          const rawMidi = Math.round(69 + 12 * Math.log2(rawHz / state.baseTuning));
-          const quantizedMidi = quantizeMidiToActiveScale(rawMidi);
+        if (rawHz >= 75 && rawHz <= 1400) {
+          const rawMidi = Math.round(69 + 12 * Math.log2(rawHz / state.baseTuning)) + octaveShift;
+          const clampedMidi = Math.max(24, Math.min(108, rawMidi));
+          const quantizedMidi = quantizeMidiToActiveScale(clampedMidi);
 
           if (lastCapturedNote && lastCapturedNote.midi === quantizedMidi && (currentGridStep - (lastCapturedNote.step + lastCapturedNote.len)) <= 1) {
-            // Extender duración de la misma nota sostenida
             lastCapturedNote.len = Math.max(1, (currentGridStep - lastCapturedNote.step) + 1);
           } else {
-            // Nueva nota articulada
             const newNote = { midi: quantizedMidi, step: currentGridStep, len: 1 };
             humDetectedNotes.push(newNote);
             lastCapturedNote = newNote;
 
             // Pre-escucha instantánea con el instrumento étnico seleccionado
-            const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
+            const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos;
             const trackDest = createTrackFxChain(audioCtx, autoWahFilter, activeTrack.fx);
             triggerInstrumentVoice(audioCtx, trackDest, inst, quantizedMidi, audioCtx.currentTime, 0.18, activeTrack.volume * 0.75, activeTrack.pan);
           }
 
-          activeTrack.notes = [...humDetectedNotes];
+          activeTrack.notes = [...humBaseNotesSnapshot, ...humDetectedNotes];
           state.currentStep = currentGridStep;
           renderPianoRoll();
         }
       } else {
-        // Pausa/silencio: cerrar nota actual
         lastCapturedNote = null;
       }
     }, Math.max(45, stepMs / 2));
   } catch (err) {
+    isHummingToMidi = false;
+    btn.textContent = "🎤 Tararear → MIDI";
+    btn.classList.remove("btn-danger");
     showToast("⚠ No se pudo activar el micrófono. Verifica permisos en el navegador.");
   }
 }
+
 
 // 11. GRABACIÓN DE MICRÓFONO ACÚSTICO
 let micRecorder = null;

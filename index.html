@@ -264,6 +264,46 @@
               <button id="btn-hum-to-midi" class="btn-primary-warm btn-xs" onclick="toggleHumToMidi()" title="Tararea o silba una melodía para convertirla en notas MIDI cuantizadas a la escala activa">🎤 Tararear → MIDI</button>
               <button class="btn-danger btn-xs" onclick="clearActiveTrackNotes()">🗑 Limpiar Pista</button>
             </div>
+                      <!-- PANEL DE OPCIONES TARAREO / SILBIDO -> MIDI -->
+          <div id="hum-options-bar" style="display:flex; flex-wrap:wrap; align-items:center; gap:0.55rem; padding:0.45rem 0.9rem; background:#191512; border-bottom:1px solid var(--border-warm); font-size:0.76rem;">
+            <strong style="color:var(--amber-primary);">🎤 Opciones Tarareo:</strong>
+
+            <label class="checkbox-inline" title="Cuenta 4 pulsos de metrónomo antes de grabar">
+              <input type="checkbox" id="hum-precount" checked /> Pre-cuenta (4 clics)
+            </label>
+
+            <label class="checkbox-inline" title="Reproduce las demás pistas mientras tarareas">
+              <input type="checkbox" id="hum-play-backing" checked /> Escuchar base
+            </label>
+
+            <select id="hum-rec-mode" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.75rem;" title="Modo de grabación">
+              <option value="replace" selected>Modo: Reemplazar</option>
+              <option value="overdub">Modo: Sumar (Overdub)</option>
+            </select>
+
+            <select id="hum-octave-shift" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.75rem;" title="Transponer octava al grabar">
+              <option value="-12">-1 Octava (Bajo)</option>
+              <option value="0" selected>Octava: Original</option>
+              <option value="12">+1 Octava (Quena/Flauta)</option>
+              <option value="24">+2 Octavas (Agudo)</option>
+            </select>
+
+            <select id="hum-sensitivity" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.75rem;" title="Sensibilidad del micrófono">
+              <option value="0.010">Mic: Alta Sensibilidad</option>
+              <option value="0.018" selected>Mic: Normal</option>
+              <option value="0.035">Mic: Ambiente Ruidoso</option>
+            </select>
+
+            <select id="hum-harmonizer" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.75rem;" title="Armonizar automáticamente dentro de la escala activa">
+              <option value="none" selected>Armonía: Solo Melodía</option>
+              <option value="third">Armonía: Dúo +3ª (Zampoñas)</option>
+              <option value="fifth">Armonía: +5ª Justa (Ritual)</option>
+            </select>
+
+            <label class="checkbox-inline" title="Filtra micro-notas accidentales de vibrato">
+              <input type="checkbox" id="hum-clean-vibrato" checked /> Limpiar vibrato
+            </label>
+          </div>
 
           </div>
 
