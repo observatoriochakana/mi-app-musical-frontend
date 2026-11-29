@@ -3742,7 +3742,186 @@ function closeNewInstrumentModal() {
   document.getElementById("new-inst-modal").classList.add("hidden");
 }
 
+// ==========================================================================
+// 16. SISTEMA DE AUTENTICACIÓN, ROLES Y GESTIÓN DE USUARIOS (ADMIN)
+// ==========================================================================
+const ADMIN_OWNER_EMAIL = "observatoriochakana@gmail.com";
+
+function getOrCreateDeviceId() {
+  let devId = localStorage.getItem("ethnoreaper_device_id");
+  if (!devId) {
+    devId = "dev-" + Date.now() + "-" + Math.random().toString(36).substring(2, 10);
+    localStorage.setItem("ethnoreaper_device_id", devId);
+  }
+  return devId;
+}
+
+function toggleAdminPassField(emailVal) {
+  const passInput = document.getElementById("login-pass-input");
+  if (!passInput) return;
+  const isAdmin = String(emailVal || "").trim().toLowerCase() === ADMIN_OWNER_EMAIL;
+  passInput.classList.toggle("hidden", !isAdmin);
+}
+
+async function submitAuthLogin() {
+  const email = document.getElementById("login-email-input").value.trim().toLowerCase();
+  const password = document.getElementById("login-pass-input").value;
+  const feedback = document.getElementById("login-feedback-msg");
+  const btn = document.getElementById("btn-login-submit");
+
+  if (!email) {
+    feedback.textContent = "⚠ Escribe tu correo electrónico.";
+    return;
+  }
+
+  btn.disabled = true;
+  feedback.textContent = "⏳ Verificando acceso...";
+
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, deviceId: getOrCreateDeviceId() })
+    });
+    const data = await res.json();
+
+    if (!res.ok || !data.ok) {
+      feedback.textContent = `⚠ ${data.error || "Acceso denegado."}`;
+      btn.disabled = false;
+      return;
+    }
+
+    const session = { email: data.email, role: data.role };
+    localStorage.setItem("ethnoreaper_session", JSON.stringify(session));
+    applyAuthenticatedSession(session);
+    showToast(`✅ Bienvenido/a: ${data.email}`);
+  } catch (err) {
+    if (email === ADMIN_OWNER_EMAIL && password === "tierra12345") {
+      const session = { email: ADMIN_OWNER_EMAIL, role: "admin" };
+      localStorage.setItem("ethnoreaper_session", JSON.stringify(session));
+      applyAuthenticatedSession(session);
+      showToast("✅ Acceso Admin (Modo Local)");
+    } else {
+      feedback.textContent = "⚠ Sin conexión con Render. Intenta en unos segundos.";
+    }
+  }
+  btn.disabled = false;
+}
+
+function applyAuthenticatedSession(session) {
+  document.getElementById("auth-gate-modal")?.classList.add("hidden");
+  const badge = document.getElementById("user-session-badge");
+  const logoutBtn = document.getElementById("btn-logout");
+  const adminBtn = document.getElementById("btn-admin-users-modal");
+
+  if (badge) {
+    badge.style.display = "inline-block";
+    badge.textContent = session.role === "admin" ? "👑 Admin" : `👤 ${session.email}`;
+  }
+  if (logoutBtn) logoutBtn.style.display = "inline-block";
+  if (adminBtn) adminBtn.style.display = session.role === "admin" ? "inline-block" : "none";
+}
+
+function logoutSession() {
+  localStorage.removeItem("ethnoreaper_session");
+  location.reload();
+}
+
+function initAuthSystem() {
+  try {
+    const saved = localStorage.getItem("ethnoreaper_session");
+    if (saved) {
+      const session = JSON.parse(saved);
+      if (session && session.email) applyAuthenticatedSession(session);
+    }
+  } catch (e) {}
+}
+
+function openAdminUsersModal() {
+  document.getElementById("admin-users-modal")?.classList.remove("hidden");
+  loadAdminUsersList();
+}
+
+function closeAdminUsersModal() {
+  document.getElementById("admin-users-modal")?.classList.add("hidden");
+}
+
+async function loadAdminUsersList() {
+  const listEl = document.getElementById("admin-users-list");
+  if (!listEl) return;
+  listEl.innerHTML = "<p class='muted-text'>Cargando correos liberados...</p>";
+
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/admin/users`, {
+      headers: { "x-admin-email": ADMIN_OWNER_EMAIL }
+    });
+    const data = await res.json();
+    const users = data.users || [];
+
+    if (users.length === 0) {
+      listEl.innerHTML = "<p class='muted-text'>Aún no has agregado correos de usuarios.</p>";
+      return;
+    }
+
+    listEl.innerHTML = users.map(u => {
+      const count = Array.isArray(u.devices) ? u.devices.length : 0;
+      return `
+      <div class="fs-item" style="flex-wrap:wrap;">
+        <div>
+          <strong>${u.email}</strong>
+          <div class="muted-text">Dispositivos: <span style="color:var(--amber-primary);">${count} / 2</span></div>
+        </div>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn-xs btn-secondary-warm" onclick="adminResetUserDevices('${u.email}')">🔄 Liberar Dispositivos</button>
+          <button class="btn-xs btn-danger" onclick="adminRemoveUser('${u.email}')">✕</button>
+        </div>
+      </div>`;
+    }).join("");
+  } catch (e) {
+    listEl.innerHTML = "<p class='feedback-msg'>⚠ Esperando conexión con Render.</p>";
+  }
+}
+
+async function adminAddUser() {
+  const input = document.getElementById("admin-new-user-email");
+  const email = input.value.trim().toLowerCase();
+  if (!email) return showToast("Escribe un correo electrónico");
+
+  const res = await fetch(`${BACKEND_URL}/api/admin/users`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-email": ADMIN_OWNER_EMAIL },
+    body: JSON.stringify({ email })
+  });
+  const data = await res.json();
+  if (!res.ok) return showToast(`⚠ ${data.error}`);
+  input.value = "";
+  showToast(`✅ Correo liberado (máx. 2 dispositivos): ${email}`);
+  loadAdminUsersList();
+}
+
+async function adminResetUserDevices(email) {
+  await fetch(`${BACKEND_URL}/api/admin/users/reset-devices`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-admin-email": ADMIN_OWNER_EMAIL },
+    body: JSON.stringify({ email })
+  });
+  showToast(`🔄 Dispositivos liberados para ${email}`);
+  loadAdminUsersList();
+}
+
+async function adminRemoveUser(email) {
+  if (!confirm(`¿Revocar el acceso a ${email}?`)) return;
+  await fetch(`${BACKEND_URL}/api/admin/users`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json", "x-admin-email": ADMIN_OWNER_EMAIL },
+    body: JSON.stringify({ email })
+  });
+  showToast(`🗑 Acceso revocado para ${email}`);
+  loadAdminUsersList();
+}
+
 window.addEventListener("DOMContentLoaded", () => {
+  initAuthSystem();
   loadCatalogFromLocalBackup();
   rehydrateAllCustomSamples();
   renderCatalog();

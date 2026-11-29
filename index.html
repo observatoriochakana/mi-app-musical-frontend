@@ -31,6 +31,10 @@
 
 
     <div class="nav-actions">
+         <button id="btn-admin-users-modal" class="btn-primary-warm btn-xs" style="display:none;" onclick="openAdminUsersModal()">👑 Usuarios</button>
+        <span id="user-session-badge" class="mono-badge" style="display:none;"></span>
+        <button id="btn-logout" class="btn-secondary-warm btn-xs" style="display:none;" onclick="logoutSession()">Salir</button>
+
       <div id="backend-status" class="status-pill status-checking" title="Estado del servidor Render">
         <span class="dot"></span> <span id="backend-status-text">Conectando...</span>
       </div>
@@ -660,6 +664,41 @@
         </div>
         <button class="btn-primary-warm" onclick="createNewMusicalStyle()">+ Guardar Estilo y Cargar en Estudio</button>
       </div>
+    </div>
+  </div>
+
+    <div id="auth-gate-modal" class="modal-backdrop" style="z-index: 9999; background: rgba(14, 11, 9, 0.96);">
+    <div class="modal-box" style="max-width: 430px;">
+      <div class="modal-header" style="flex-direction: column; align-items: flex-start; gap: 0.4rem;">
+        <img src="logo-ethnoreaper.jpg" alt="EthnoReaper Studio" style="width:100%; height:110px; object-fit:contain; border-radius:8px; background:#14110f;" />
+        <h3>EthnoReaper <span class="accent-warm">Studio</span></h3>
+      </div>
+      <p class="muted-text" style="margin-bottom: 1rem;">
+        Ingresa con tu correo electrónico autorizado (máximo <strong>2 dispositivos</strong> por cuenta).
+      </p>
+      <div class="form-stack">
+        <input type="email" id="login-email-input" class="warm-input" placeholder="Tu correo electrónico" oninput="toggleAdminPassField(this.value)" />
+        <input type="password" id="login-pass-input" class="warm-input hidden" placeholder="Clave de Administrador" />
+        <button id="btn-login-submit" class="btn-primary-warm full-width" onclick="submitAuthLogin()">Ingresar al Estudio</button>
+        <div id="login-feedback-msg" class="feedback-msg"></div>
+      </div>
+    </div>
+  </div>
+
+    <div id="admin-users-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeAdminUsersModal()">
+    <div class="modal-box" style="max-width: 560px;">
+      <div class="modal-header">
+        <h3>🔐 Control de Acceso y Usuarios (Admin)</h3>
+        <button class="btn-icon" onclick="closeAdminUsersModal()">✕</button>
+      </div>
+      <p class="muted-text" style="margin-bottom: 0.8rem;">
+        Libera correos electrónicos. Cada usuario podrá usar <strong>EthnoReaper Studio</strong> hasta en <strong>2 dispositivos</strong>.
+      </p>
+      <div style="display:flex; gap:0.5rem; margin-bottom:0.85rem;">
+        <input type="email" id="admin-new-user-email" class="warm-input" style="flex:1;" placeholder="correo.musico@gmail.com" />
+        <button class="btn-primary-warm" onclick="adminAddUser()">+ Liberar Correo</button>
+      </div>
+      <div id="admin-users-list" class="freesound-results" style="max-height: 280px;"></div>
     </div>
   </div>
 
