@@ -1526,7 +1526,6 @@ function playLiveNoteOffset(offset) {
   const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
   const trackDest = createTrackFxChain(audioCtx, autoWahFilter, activeTrack.fx);
   triggerInstrumentVoice(audioCtx, trackDest, inst, midi, audioCtx.currentTime, 0.35, activeTrack.volume, activeTrack.pan, activeTrack.fx?.autotune || 0);
-  broadcastJamLiveNote(inst.id, midi, activeTrack.volume, activeTrack.pan);
 
   if (state.isRecordingMidi && state.isPlaying) {
     activeTrack.notes.push({ midi, step: state.currentStep, len: 2 });
@@ -3322,6 +3321,7 @@ async function createNewMusicalStyle() {
   renderStylesSelectors();
   closeNewStyleModal();
   fetch(`${BACKEND_URL}/api/estilos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newStyleObj) }).catch(() => {});
+  pushCommunityEdit("estilos", newStyleObj);
   showToast(`🎼 Estilo "${nombre}" creado con ${styleBlocksState.length} bloque(s)`);
   loadStyleAndOpenStudio(newStyleObj.id);
 }
@@ -3728,6 +3728,7 @@ async function saveSamplerAndInstrumentChanges() {
   renderCatalog();
   renderTracksTCP();
   await pushInstrumentToCloud(inst);
+  await pushCommunityEdit("instrumentos", inst);
   closeSamplerModal();
   showToast(`💾 Instrumento actualizado y sincronizado: ${inst.nombre}`);
 }
@@ -4414,86 +4415,238 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 // ==========================================================================
-// MODO JAM EN VIVO MULTIJUGADOR (CLIENTE SOCKET.IO)
+// ESPACIO COMÚN ABIERTO (PARTE A): SESIONES Y PESTAÑAS COMUNITARIAS
 // ==========================================================================
-let jamSocket = null;
-let currentJamRoom = null;
+let communitySessionsCache = [];
 
-function openJamRoomModal() {
-  document.getElementById("jam-room-modal")?.classList.remove("hidden");
+function openShareSessionModal() {
+  document.getElementById("share-session-modal")?.classList.remove("hidden");
 }
 
-function closeJamRoomModal() {
-  document.getElementById("jam-room-modal")?.classList.add("hidden");
+function closeShareSessionModal() {
+  document.getElementById("share-session-modal")?.classList.add("hidden");
 }
 
-function joinJamRoom() {
-  if (typeof io === "undefined") {
-    return showToast("⚠ Error: No se cargó Socket.io en index.html");
+function openCommunityModal(initialTab = "sesiones") {
+  document.getElementById("community-hub-modal")?.classList.remove("hidden");
+  switchCommunityTab(initialTab);
+}
+
+function closeCommunityModal() {
+  document.getElementById("community-hub-modal")?.classList.add("hidden");
+}
+
+async function pushCommunityEdit(tipo, itemObj) {
+  try {
+    const cleanCopy = { ...itemObj };
+    delete cleanCopy._decodedBuffers;
+    const session = JSON.parse(localStorage.getItem("ethnoreaper_session") || "null");
+    cleanCopy.editado_por = session?.email || "Músico Comunidad";
+
+    await fetch(`${BACKEND_URL}/api/comunidad/${tipo}/${cleanCopy.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cleanCopy)
+    });
+  } catch (e) {
+    console.warn("Edición comunitaria guardada localmente:", e);
   }
-  const codeInput = document.getElementById("jam-room-code");
-  const nameInput = document.getElementById("jam-user-name");
-  const roomId = (codeInput?.value || "").trim().toUpperCase();
-  const userName = (nameInput?.value || "Músico Invitado").trim();
+}
 
-  if (!roomId) return showToast("Escribe un código de sala (ej: ANDES)");
+async function publishCurrentSessionToCommunity() {
+  const titulo = (document.getElementById("share-session-title")?.value || "").trim() || `Sesión ${state.bpm} BPM`;
+  const autor = (document.getElementById("share-session-author")?.value || "").trim() || "Músico Invitado";
+  const descripcion = (document.getElementById("share-session-desc")?.value || "").trim();
 
-  if (!jamSocket) {
-    jamSocket = io(BACKEND_URL);
+  const payload = {
+    titulo,
+    autor,
+    descripcion,
+    bpm: state.bpm,
+    scale: state.scale,
+    baseTuning: state.baseTuning,
+    timeSignature: state.timeSignature,
+    swing: state.swing,
+    tracks: state.tracks,
+    fxMaster: {
+      reverbSpace: document.getElementById("fx-reverb-space")?.value || "Sala",
+      reverbMix: document.getElementById("fx-reverb-mix")?.value || 0,
+      delayDiv: document.getElementById("fx-delay-div")?.value || "off",
+      delayMix: document.getElementById("fx-delay-mix")?.value || 0,
+      autowahQ: document.getElementById("fx-autowah-q")?.value || 0,
+      flangerDepth: document.getElementById("fx-flanger-depth")?.value || 0,
+      echoMix: document.getElementById("fx-echo-mix")?.value || 0,
+      tapeDrive: document.getElementById("fx-tape-drive")?.value || 0,
+      shimmerMix: document.getElementById("fx-shimmer-mix")?.value || 0,
+      masterVol: document.getElementById("master-volume")?.value || 90
+    }
+  };
 
-    jamSocket.on("jam-users-update", ({ roomId: rId, users }) => {
-      const statusEl = document.getElementById("jam-room-status");
-      const listEl = document.getElementById("jam-users-list");
-      const navBtn = document.getElementById("btn-jam-room");
-      if (statusEl) statusEl.textContent = `🟢 Conectado a sala: ${rId} (${users.length} músico/s)`;
-      if (listEl) {
-        listEl.style.display = "block";
-        listEl.innerHTML = `<strong>En sala:</strong> ${users.join(" • ")}`;
+  try {
+    showToast("⏳ Publicando sesión en el espacio común...");
+    const res = await fetch(`${BACKEND_URL}/api/comunidad/sesiones`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Error al publicar");
+    closeShareSessionModal();
+    showToast(`🌍 ¡Sesión "${titulo}" publicada para toda la comunidad!`);
+    openCommunityModal("sesiones");
+  } catch (err) {
+    showToast(`⚠ No se pudo conectar con Render: ${err.message}`);
+  }
+}
+
+async function switchCommunityTab(tabName) {
+  ["sesiones", "instrumentos", "estilos"].forEach(t => {
+    const btn = document.getElementById(`tab-com-${t}`);
+    if (btn) btn.className = t === tabName ? "btn-primary-warm btn-sm" : "btn-secondary-warm btn-sm";
+  });
+
+  const container = document.getElementById("community-tab-content");
+  if (!container) return;
+
+  if (tabName === "sesiones") {
+    container.innerHTML = `<p class="muted-text">⏳ Cargando sesiones abiertas de la comunidad...</p>`;
+    try {
+      const res = await fetch(`${BACKEND_URL}/api/comunidad/sesiones`);
+      const data = await res.json();
+      communitySessionsCache = data.sesiones || [];
+
+      if (communitySessionsCache.length === 0) {
+        container.innerHTML = `<p class="muted-text">Aún no hay sesiones publicadas. ¡Sé el primero en pulsar <strong>📤 Compartir Sesión</strong>!</p>`;
+        return;
       }
-      if (navBtn) {
-        navBtn.textContent = `🟢 Jam: ${rId} (${users.length})`;
-        navBtn.classList.add("active-play");
-      }
-    });
 
-    // Escuchar notas tocadas en vivo por otros compañeros
-    jamSocket.on("jam-live-note", ({ instrumentId, midi, volume, pan, sender }) => {
-      initAudioEngine();
-      const inst = state.catalog.instrumentos.find(i => i.id === instrumentId) || state.catalog.instrumentos[0];
-      triggerInstrumentVoice(audioCtx, autoWahFilter, inst, midi, audioCtx.currentTime, 0.35, volume || 0.75, pan || 0, 0);
-      showToast(`🎶 ${sender} tocó una nota`);
-    });
-
-    // Recibir actualización de pistas/notas del compañero
-    jamSocket.on("jam-sync-tracks", ({ tracks }) => {
-      if (Array.isArray(tracks)) {
-        state.tracks = tracks;
-        renderTracksTCP();
-        renderPianoRoll();
-      }
-    });
-
-    // Recibir Play/Stop/BPM remoto
-    jamSocket.on("jam-transport", ({ action, bpm }) => {
-      if (bpm && bpm !== state.bpm) updateBpm(bpm);
-      if (action === "play" && !state.isPlaying) togglePlayPause(true);
-      if (action === "stop" && state.isPlaying) stopTransport(true);
-    });
+      container.innerHTML = communitySessionsCache.map(s => `
+        <div class="fs-item" style="flex-direction:column; align-items:stretch; gap:0.4rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+            <div>
+              <strong style="color:var(--amber-primary); font-size:0.95rem;">${s.titulo}</strong>
+              <div class="muted-text">Por: <strong>${s.autor}</strong> • ${s.bpm} BPM • ${s.scale} (${s.timeSignature || "4/4"}) • ${s.tracks?.length || 0} pistas</div>
+            </div>
+            <div style="display:flex; gap:0.4rem;">
+              <button class="btn-xs btn-secondary-warm" onclick="likeCommunitySession(${s.id})">❤️ ${s.likes || 0}</button>
+              <button class="btn-xs btn-primary-warm" onclick="loadCommunitySessionIntoDaw(${s.id})">🎹 Abrir en mi Estudio</button>
+            </div>
+          </div>
+          ${s.descripcion ? `<p class="inst-desc">${s.descripcion}</p>` : ""}
+        </div>
+      `).join("");
+    } catch (e) {
+      container.innerHTML = `<p class="feedback-msg">⚠ Esperando conexión con Render. Intenta en unos segundos.</p>`;
+    }
+  } else if (tabName === "instrumentos") {
+    const sorted = [...state.catalog.instrumentos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    container.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="muted-text">Cualquier usuario puede editar, afinar o agregar muestras reales a estos instrumentos:</span>
+        <button class="btn-xs btn-primary-warm" onclick="closeCommunityModal(); openNewInstrumentModal();">+ Nuevo Instrumento</button>
+      </div>
+      ${sorted.map(inst => `
+        <div class="fs-item">
+          <div>
+            <strong>${inst.nombre}</strong> <span class="inst-badge">${inst.categoria}</span>
+            <div class="muted-text">${inst.origen_cultural} • Raíz: ${inst.nota_raiz}</div>
+          </div>
+          <div style="display:flex; gap:0.35rem;">
+            <button class="btn-xs btn-secondary-warm" onclick="auditionInstrument(${inst.id})">🔊</button>
+            <button class="btn-xs btn-primary-warm" onclick="closeCommunityModal(); openSamplerModal(${inst.id});">✏️ Editar / Grabar Notas</button>
+          </div>
+        </div>
+      `).join("")}
+    `;
+  } else if (tabName === "estilos") {
+    const sortedStyles = [...state.catalog.estilos_musicales].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    container.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <span class="muted-text">Ritmos y estilos abiertos. Puedes cargar cualquiera en tu estudio o crear uno nuevo:</span>
+        <button class="btn-xs btn-primary-warm" onclick="closeCommunityModal(); openNewStyleModal();">+ Crear Estilo / Ritmo</button>
+      </div>
+      ${sortedStyles.map(st => `
+        <div class="fs-item">
+          <div>
+            <strong>${st.nombre}</strong>
+            <div class="muted-text">${st.bpm_base} BPM • Compás ${st.compas || "4/4"} • Escala: ${st.escala_cuantizacion}</div>
+          </div>
+          <div style="display:flex; gap:0.35rem;">
+            <button class="btn-xs btn-secondary-warm" onclick="editCommunityStylePrompt(${st.id})">✏️ Editar</button>
+            <button class="btn-xs btn-primary-warm" onclick="closeCommunityModal(); loadStyleAndOpenStudio(${st.id});">▶ Usar en DAW</button>
+          </div>
+        </div>
+      `).join("")}
+    `;
   }
-
-  currentJamRoom = roomId;
-  jamSocket.emit("join-jam-room", { roomId, userName });
-  showToast(`🌐 Entrando a la sala ${roomId}...`);
+}
+// ==========================================================================
+// ESPACIO COMÚN ABIERTO (PARTE B): CARGA DE SESIÓN Y EDICIÓN DE ESTILOS
+// ==========================================================================
+async function likeCommunitySession(sessionId) {
+  try {
+    const res = await fetch(`${BACKEND_URL}/api/comunidad/sesiones/${sessionId}/like`, { method: "POST" });
+    if (res.ok) switchCommunityTab("sesiones");
+  } catch (e) {}
 }
 
-function broadcastJamLiveNote(instrumentId, midi, volume, pan) {
-  if (jamSocket && currentJamRoom) {
-    jamSocket.emit("jam-live-note", { instrumentId, midi, volume, pan });
+function loadCommunitySessionIntoDaw(sessionId) {
+  const s = communitySessionsCache.find(item => item.id === sessionId);
+  if (!s) return;
+
+  updateBpm(s.bpm || 105);
+  state.swing = s.swing || 0;
+  if (document.getElementById("swing-input")) document.getElementById("swing-input").value = state.swing;
+  state.timeSignature = s.timeSignature || "4/4";
+
+  if (s.scale && SCALES_MAP[s.scale]) {
+    document.getElementById("scale-select").value = s.scale;
+    updateScale(s.scale);
   }
+  if (s.baseTuning) {
+    document.getElementById("tuning-select").value = s.baseTuning;
+    updateBaseTuning(s.baseTuning);
+  }
+
+  state.tracks = JSON.parse(JSON.stringify(s.tracks || []));
+  state.activeTrackId = state.tracks[0]?.id || null;
+
+  if (s.fxMaster) {
+    document.getElementById("fx-reverb-space").value = s.fxMaster.reverbSpace || "Sala";
+    document.getElementById("fx-reverb-mix").value = s.fxMaster.reverbMix || 0;
+    document.getElementById("fx-delay-div").value = s.fxMaster.delayDiv || "off";
+    document.getElementById("fx-delay-mix").value = s.fxMaster.delayMix || 0;
+    document.getElementById("fx-autowah-q").value = s.fxMaster.autowahQ || 0;
+    document.getElementById("fx-flanger-depth").value = s.fxMaster.flangerDepth || 0;
+    document.getElementById("fx-echo-mix").value = s.fxMaster.echoMix || 0;
+    document.getElementById("fx-tape-drive").value = s.fxMaster.tapeDrive || 0;
+    document.getElementById("fx-shimmer-mix").value = s.fxMaster.shimmerMix || 0;
+    document.getElementById("master-volume").value = s.fxMaster.masterVol || 90;
+    updateMasterFX();
+  }
+
+  closeCommunityModal();
+  switchView("studio");
+  renderTracksTCP();
+  renderPianoRoll();
+  showToast(`🌍 Sesión "${s.titulo}" cargada en tu estudio. ¡Listo para tocar o remixear!`);
 }
 
-function broadcastJamTracks() {
-  if (jamSocket && currentJamRoom) {
-    jamSocket.emit("jam-sync-tracks", { tracks: state.tracks });
-  }
+async function editCommunityStylePrompt(styleId) {
+  const st = state.catalog.estilos_musicales.find(s => s.id === styleId);
+  if (!st) return;
+  const nuevoNombre = prompt("Nombre del estilo / ritmo:", st.nombre);
+  if (!nuevoNombre) return;
+  const nuevoBpm = Number(prompt("BPM base (40 - 240):", st.bpm_base)) || st.bpm_base;
+  const nuevoCompas = prompt("Compás (ej: 4/4, 6/8, 3/4, 7/8):", st.compas || "4/4") || st.compas;
+
+  st.nombre = nuevoNombre.trim();
+  st.bpm_base = Math.max(40, Math.min(240, nuevoBpm));
+  st.compas = nuevoCompas.trim();
+
+  saveCatalogToLocalBackup();
+  renderStylesSelectors();
+  await pushCommunityEdit("estilos", st);
+  switchCommunityTab("estilos");
+  showToast(`✅ Estilo "${st.nombre}" actualizado en el espacio común`);
 }

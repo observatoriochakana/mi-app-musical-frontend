@@ -161,7 +161,8 @@
         <input type="file" id="load-ethno-input" accept=".ethno,.json,.rpp,.mid,.midi,.wav,.mp3,.flac,.ogg,.m4a" multiple style="display:none" onchange="importProjectFileEthno(this.files)" />
         <button class="btn-secondary-warm btn-sm" onclick="document.getElementById('load-ethno-input').click()" title="Abrir proyecto .ethno, REAPER (.rpp), MIDI (.mid) o Stems de otros DAWs">📂 Abrir Proyecto / DAW</button>
                 <button class="btn-primary-warm btn-sm" onclick="openExportModal()" title="Abrir opciones de exportación Master">⬇ Exportar Master</button>
-                <button id="btn-jam-room" class="transport-btn" onclick="openJamRoomModal()">🌐 Jam en Vivo</button>
+                <button class="transport-btn" onclick="openCommunityModal('sesiones')">🌍 Sesiones Abiertas</button>
+                <button class="transport-btn" onclick="openShareSessionModal()">📤 Compartir Sesión</button>
                 <button class="btn-icon" onclick="toggleShortcutsModal(true)" title="Ver Atajos de Teclado REAPER">⌨</button>
       </div>
     </section>
@@ -831,24 +832,40 @@
   <script src="https://unpkg.com" defer></script>
   <script src="https://jsdelivr.net" defer></script>
   <script src="https://jsdelivr.net" defer></script>
-  <script src="https://socket.io"></script>
   <script src="script.js" defer></script>
 
-  <div id="jam-room-modal" class="modal-backdrop hidden">
+<!-- MODAL 1: COMPARTIR MI SESIÓN ABIERTA -->
+<div id="share-session-modal" class="modal-backdrop hidden">
   <div class="modal-box">
     <div class="modal-header">
-      <h3>🌐 Sala Jam en Vivo Multijugador</h3>
-      <button class="btn-icon" onclick="closeJamRoomModal()">✕</button>
+      <h3>📤 Compartir Sesión Abierta con la Comunidad</h3>
+      <button class="btn-icon" onclick="closeShareSessionModal()">✕</button>
     </div>
-    <p class="muted-text">Comparte el código de sala con otros músicos para tocar y editar juntos en tiempo real.</p>
+    <p class="muted-text">Tu proyecto (pistas, notas, escala, BPM y efectos) quedará abierto para que otros músicos lo escuchen, descarguen o remixen.</p>
     <div class="form-stack mt-sm">
-      <input type="text" id="jam-user-name" class="warm-input" placeholder="Tu nombre o instrumento (ej: Quena Pedro)" />
-      <div class="form-row-2">
-        <input type="text" id="jam-room-code" class="warm-input" placeholder="Código de sala (ej: CHAKANA)" style="text-transform:uppercase;" />
-        <button class="btn-primary-warm" onclick="joinJamRoom()">Entrar a la Sala</button>
-      </div>
-      <div id="jam-room-status" class="feedback-msg">Desconectado</div>
-      <div id="jam-users-list" class="fs-item" style="display:none;"></div>
+      <input type="text" id="share-session-title" class="warm-input" placeholder="Título de la sesión (ej: Improvisación Quena y Kultrún)" />
+      <input type="text" id="share-session-author" class="warm-input" placeholder="Tu nombre o colectivo (ej: Observatorio Chakana)" />
+      <textarea id="share-session-desc" class="warm-textarea" rows="2" placeholder="Notas sobre la sesión, instrumentos usados o invitación a colaborar..."></textarea>
+      <button class="btn-primary-warm" onclick="publishCurrentSessionToCommunity()">🌍 Publicar en Espacio Común</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL 2: ESPACIO COMÚN EDITABLE (SESIONES, INSTRUMENTOS Y ESTILOS) -->
+<div id="community-hub-modal" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width: 760px; max-height: 88vh; overflow-y: auto;">
+    <div class="modal-header">
+      <h3>🌍 Espacio Común Abierto — EthnoReaper</h3>
+      <button class="btn-icon" onclick="closeCommunityModal()">✕</button>
+    </div>
+    <div class="admin-btn-row" style="margin-bottom: 0.8rem;">
+      <button id="tab-com-sesiones" class="btn-primary-warm btn-sm" onclick="switchCommunityTab('sesiones')">🎶 Sesiones Abiertas</button>
+      <button id="tab-com-instrumentos" class="btn-secondary-warm btn-sm" onclick="switchCommunityTab('instrumentos')">🪕 Instrumentos Editables</button>
+      <button id="tab-com-estilos" class="btn-secondary-warm btn-sm" onclick="switchCommunityTab('estilos')">🎼 Ritmos y Estilos Editables</button>
+    </div>
+
+    <div id="community-tab-content" class="form-stack">
+      <p class="muted-text">Cargando espacio común...</p>
     </div>
   </div>
 </div>
