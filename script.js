@@ -201,7 +201,7 @@ let state = {
   mediaRecorders: [null, null, null]
 };
 
-// 5. MOTOR DE AUDIO WEB AUDIO API + BUS MASTER + FX RACK
+// 5. MOTOR DE AUDIO WEB AUDIO API + BUS MASTER + FX RACK (TODOS INICIAN EN 0)
 let audioCtx = null;
 let masterGain = null;
 let masterLimiter = null;
@@ -211,14 +211,14 @@ let reverbGain = null;
 let delayNode = null;
 let delayFeedback = null;
 let delayGain = null;
-let masterEchoDelay = null;
-let masterEchoFeedback = null;
-let masterEchoTone = null;
-let masterEchoGain = null;
 let autoWahFilter = null;
 let flangerDelay = null;
 let flangerLfo = null;
 let flangerGain = null;
+let masterEchoDelay = null;
+let masterEchoFeedback = null;
+let masterEchoTone = null;
+let masterEchoGain = null;
 let schedulerTimer = null;
 
 function initAudioEngine() {
@@ -229,7 +229,7 @@ function initAudioEngine() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   audioCtx = new AudioContextClass();
 
-  // Bus de entrada FX -> AutoWah -> Flanger -> Parallel (Dry + Reverb + Delay) -> Limiter (-0.3 dBFS) -> Master
+  // Bus de entrada FX -> Bypass puro en 0
   autoWahFilter = audioCtx.createBiquadFilter();
   autoWahFilter.type = "allpass";
   autoWahFilter.frequency.value = 1000;
@@ -248,37 +248,37 @@ function initAudioEngine() {
   lfoDepth.connect(flangerDelay.delayTime);
   flangerLfo.start();
 
-  // Convolución algorítmica (Impulse Response)
+  // Reverb Convolución (inicia en 0)
   convolverNode = audioCtx.createConvolver();
   convolverNode.buffer = createImpulseResponse(1.6, 2.5);
   reverbGain = audioCtx.createGain();
-  reverbGain.gain.value = 0.25;
+  reverbGain.gain.value = 0;
 
-  // Delay sincronizado
+  // Delay (inicia en 0)
   delayNode = audioCtx.createDelay(2.0);
   delayNode.delayTime.value = (60 / state.bpm) * 0.75;
   delayFeedback = audioCtx.createGain();
   delayFeedback.gain.value = 0.35;
   delayGain = audioCtx.createGain();
-  delayGain.gain.value = 0.15;
+  delayGain.gain.value = 0;
 
   delayNode.connect(delayFeedback);
   delayFeedback.connect(delayNode);
 
-  // Eco Espacial Master (repetición larga con filtro cálido pasa-bajos)
-masterEchoDelay = audioCtx.createDelay(2.5);
-masterEchoDelay.delayTime.value = (60 / state.bpm) * 1.0;
-masterEchoFeedback = audioCtx.createGain();
-masterEchoFeedback.gain.value = 0.45;
-masterEchoTone = audioCtx.createBiquadFilter();
-masterEchoTone.type = "lowpass";
-masterEchoTone.frequency.value = 2400;
-masterEchoGain = audioCtx.createGain();
-masterEchoGain.gain.value = 0.15;
+  // Eco Espacial Master (inicia en 0)
+  masterEchoDelay = audioCtx.createDelay(2.5);
+  masterEchoDelay.delayTime.value = (60 / state.bpm) * 1.0;
+  masterEchoFeedback = audioCtx.createGain();
+  masterEchoFeedback.gain.value = 0.45;
+  masterEchoTone = audioCtx.createBiquadFilter();
+  masterEchoTone.type = "lowpass";
+  masterEchoTone.frequency.value = 2400;
+  masterEchoGain = audioCtx.createGain();
+  masterEchoGain.gain.value = 0;
 
-masterEchoDelay.connect(masterEchoTone);
-masterEchoTone.connect(masterEchoFeedback);
-masterEchoFeedback.connect(masterEchoDelay);
+  masterEchoDelay.connect(masterEchoTone);
+  masterEchoTone.connect(masterEchoFeedback);
+  masterEchoFeedback.connect(masterEchoDelay);
 
   // Limitador Brickwall Master (-0.3 dBFS)
   masterLimiter = audioCtx.createDynamicsCompressor();
@@ -294,7 +294,7 @@ masterEchoFeedback.connect(masterEchoDelay);
   masterAnalyser = audioCtx.createAnalyser();
   masterAnalyser.fftSize = 256;
 
-  // Enrutamiento
+  // Enrutamiento paralelo
   autoWahFilter.connect(flangerDelay);
   flangerDelay.connect(flangerGain);
 
@@ -308,6 +308,10 @@ masterEchoFeedback.connect(masterEchoDelay);
   autoWahFilter.connect(delayNode);
   delayNode.connect(delayGain);
   delayGain.connect(masterLimiter);
+
+  autoWahFilter.connect(masterEchoDelay);
+  masterEchoTone.connect(masterEchoGain);
+  masterEchoGain.connect(masterLimiter);
 
   masterLimiter.connect(masterGain);
   masterGain.connect(masterAnalyser);
@@ -332,9 +336,12 @@ function createImpulseResponse(durationSec, decayRate) {
 
 function updateMasterFX() {
   if (!audioCtx) return;
-  const revMix = Number(document.getElementById("fx-reverb-mix").value);
-  const revSpace = document.getElementById("fx-reverb-space").value;
-  document.getElementById("fx-reverb-val").textContent = `${revMix}%`;
+
+  // 1. Reverb
+  const revMix = Number(document.getElementById("fx-reverb-mix")?.value || 0);
+  const revSpace = document.getElementById("fx-reverb-space")?.value || "Sala";
+  const revLabel = document.getElementById("fx-reverb-val");
+  if (revLabel) revLabel.textContent = `${revMix}%`;
   reverbGain.gain.setTargetAtTime(revMix / 100, audioCtx.currentTime, 0.02);
 
   const spaceParams = {
@@ -346,11 +353,13 @@ function updateMasterFX() {
   const [dur, dec] = spaceParams[revSpace] || [1.5, 2.5];
   convolverNode.buffer = createImpulseResponse(dur, dec);
 
-  const delDiv = document.getElementById("fx-delay-div").value;
-  const delMix = Number(document.getElementById("fx-delay-mix").value);
-  document.getElementById("fx-delay-val").textContent = `${delMix}%`;
+  // 2. Delay
+  const delDiv = document.getElementById("fx-delay-div")?.value || "off";
+  const delMix = Number(document.getElementById("fx-delay-mix")?.value || 0);
+  const delLabel = document.getElementById("fx-delay-val");
+  if (delLabel) delLabel.textContent = `${delMix}%`;
   const beatSec = 60 / state.bpm;
-  if (delDiv === "off") {
+  if (delDiv === "off" || delMix === 0) {
     delayGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.02);
   } else {
     const mult = delDiv === "1/4" ? 1 : delDiv === "1/8" ? 0.5 : 0.75;
@@ -358,17 +367,32 @@ function updateMasterFX() {
     delayGain.gain.setTargetAtTime(delMix / 100, audioCtx.currentTime, 0.02);
   }
 
-  const wahOn = document.getElementById("fx-autowah-on").checked;
-  const wahQ = Number(document.getElementById("fx-autowah-q").value);
-  autoWahFilter.type = wahOn ? "bandpass" : "allpass";
-  autoWahFilter.Q.value = wahQ;
+  // 3. Auto-Wah (controlado directo por deslizador)
+  const wahQ = Number(document.getElementById("fx-autowah-q")?.value || 0);
+  const wahLabel = document.getElementById("fx-autowah-val");
+  if (wahLabel) wahLabel.textContent = `${Math.round((wahQ / 15) * 100)}%`;
+  autoWahFilter.type = wahQ > 0 ? "bandpass" : "allpass";
+  autoWahFilter.Q.value = Math.max(1, wahQ);
 
-  const flangerOn = document.getElementById("fx-flanger-on").checked;
-  const flangerDepth = Number(document.getElementById("fx-flanger-depth").value);
-  flangerGain.gain.setTargetAtTime(flangerOn ? (flangerDepth / 100) * 0.7 : 0, audioCtx.currentTime, 0.02);
+  // 4. Flanger (controlado directo por deslizador)
+  const flangerDepth = Number(document.getElementById("fx-flanger-depth")?.value || 0);
+  const flangerLabel = document.getElementById("fx-flanger-val");
+  if (flangerLabel) flangerLabel.textContent = `${flangerDepth}%`;
+  flangerGain.gain.setTargetAtTime(flangerDepth > 0 ? (flangerDepth / 100) * 0.7 : 0, audioCtx.currentTime, 0.02);
 
-  const masterVol = Number(document.getElementById("master-volume").value);
-  document.getElementById("master-vol-val").textContent = `${masterVol}%`;
+  // 5. Eco Espacial Master
+  const echoMix = Number(document.getElementById("fx-echo-mix")?.value || 0);
+  const echoLabel = document.getElementById("fx-echo-val");
+  if (echoLabel) echoLabel.textContent = `${echoMix}%`;
+  if (masterEchoDelay && masterEchoGain) {
+    masterEchoDelay.delayTime.setTargetAtTime(beatSec * 1.0, audioCtx.currentTime, 0.02);
+    masterEchoGain.gain.setTargetAtTime(echoMix / 100, audioCtx.currentTime, 0.02);
+  }
+
+  // 6. Master Volume
+  const masterVol = Number(document.getElementById("master-volume")?.value || 90);
+  const masterLabel = document.getElementById("master-vol-val");
+  if (masterLabel) masterLabel.textContent = `${masterVol}%`;
   masterGain.gain.setTargetAtTime(masterVol / 100, audioCtx.currentTime, 0.02);
 }
 
@@ -576,7 +600,8 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
     envGain.connect(destNode);
   }
 
-  if (ctx === audioCtx && document.getElementById("fx-autowah-on")?.checked) {
+  const wahLevel = Number(document.getElementById("fx-autowah-q")?.value || 0);
+  if (ctx === audioCtx && wahLevel > 0) {
     autoWahFilter.frequency.setValueAtTime(350, startTime);
     autoWahFilter.frequency.exponentialRampToValueAtTime(2400, startTime + 0.14);
     autoWahFilter.frequency.exponentialRampToValueAtTime(500, endRelease);
@@ -800,7 +825,7 @@ function addNewTrack(instrumentId = null) {
     notes: [],
     fxOpen: false,
     fx: {
-      reverb: 0.15,
+      reverb: 0,
       delay: 0,
       echo: 0,
       autotune: 0,
@@ -828,7 +853,7 @@ function renderTracksTCP() {
   container.innerHTML = "";
 
   state.tracks.forEach(track => {
-    if (!track.fx) track.fx = { reverb: 0.15, delay: 0, echo: 0, autowah: false, flanger: false };
+    if (!track.fx) track.fx = { reverb: 0, delay: 0, echo: 0, autotune: 0, autowah: false, flanger: false };
     const anySolo = isAnyTrackSoloed();
     const div = document.createElement("div");
     const isEffectivelyMuted = track.muted || (anySolo && !track.solo);
@@ -883,7 +908,7 @@ function renderTracksTCP() {
 
       ${track.fxOpen ? `
       <div class="track-fx-drawer">
-                <div class="fx-drawer-title">🎛 FX Canal: ${track.name}</div>
+        <div class="fx-drawer-title">🎛 FX Canal: ${track.name}</div>
         <label class="fx-row-item" title="0% = Natural | 100% = Corrección exacta a la escala activa">
           <span>🎯 Auto-Tune</span>
           <input type="range" min="0" max="100" step="10" value="${track.fx.autotune || 0}" oninput="updateTrackFx(${track.id}, 'autotune', this.value)" />
@@ -893,22 +918,21 @@ function renderTracksTCP() {
           <input type="range" min="0" max="0.8" step="0.05" value="${track.fx.reverb}" oninput="updateTrackFx(${track.id}, 'reverb', this.value)" />
         </label>
         <label class="fx-row-item">
-          <span>🏔 Eco (Repetición)</span>
+          <span>🏔 Eco</span>
           <input type="range" min="0" max="0.8" step="0.05" value="${track.fx.echo}" oninput="updateTrackFx(${track.id}, 'echo', this.value)" />
         </label>
         <label class="fx-row-item">
           <span>⏱ Delay Corto</span>
           <input type="range" min="0" max="0.8" step="0.05" value="${track.fx.delay}" oninput="updateTrackFx(${track.id}, 'delay', this.value)" />
         </label>
-               <label class="fx-row-item">
-          <span>Auto-Wah</span>
-          <input type="range" min="0" max="1" step="0.05" value="${track.fx.autowah || 0}" oninput="updateTrackFX('${track.id}', 'autowah', parseFloat(this.value))">
+        <label class="fx-row-item">
+          <span>🎛 Auto-Wah</span>
+          <input type="range" min="0" max="1" step="0.1" value="${track.fx.autowah ? 1 : 0}" oninput="updateTrackFx(${track.id}, 'autowah', Number(this.value) > 0)" />
         </label>
         <label class="fx-row-item">
-          <span>Flanger</span>
-          <input type="range" min="0" max="1" step="0.05" value="${track.fx.flanger || 0}" oninput="updateTrackFX('${track.id}', 'flanger', parseFloat(this.value))">
+          <span>🌀 Flanger</span>
+          <input type="range" min="0" max="1" step="0.1" value="${track.fx.flanger ? 1 : 0}" oninput="updateTrackFx(${track.id}, 'flanger', Number(this.value) > 0)" />
         </label>
-
       </div>` : ""}
     `;
     container.appendChild(div);
@@ -925,10 +949,9 @@ function toggleTrackFxPanel(trackId) {
 function updateTrackFx(trackId, key, val) {
   const t = state.tracks.find(tr => tr.id === trackId);
   if (!t) return;
-  if (!t.fx) t.fx = { reverb: 0.15, delay: 0, echo: 0, autowah: false, flanger: false };
+  if (!t.fx) t.fx = { reverb: 0, delay: 0, echo: 0, autotune: 0, autowah: false, flanger: false };
   t.fx[key] = typeof val === "boolean" ? val : Number(val);
 }
-
 
 function toggleTrackMute(id) {
   const t = state.tracks.find(tr => tr.id === id);
@@ -1787,7 +1810,7 @@ async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
 
   fxBus.connect(limiter);
 
-  const revMix = Number(document.getElementById("fx-reverb-mix")?.value || 25) / 100;
+    const revMix = Number(document.getElementById("fx-reverb-mix")?.value || 0) / 100;
   if (revMix > 0) {
     const revSpace = document.getElementById("fx-reverb-space")?.value || "Sala";
     const spaceMap = { "Sala": [1.2, 3.0], "Templo": [3.2, 1.8], "Cueva": [2.6, 2.0], "Cañón": [4.0, 1.5] };
@@ -1802,7 +1825,7 @@ async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
   }
 
   const delDiv = document.getElementById("fx-delay-div")?.value || "off";
-  const delMix = Number(document.getElementById("fx-delay-mix")?.value || 15) / 100;
+  const delMix = Number(document.getElementById("fx-delay-mix")?.value || 0) / 100;
   if (delDiv !== "off" && delMix > 0) {
     const mult = delDiv === "1/4" ? 1 : delDiv === "1/8" ? 0.5 : 0.75;
     const offlineDelay = offlineCtx.createDelay(2.0);
@@ -1819,7 +1842,28 @@ async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
     offlineDelGain.connect(limiter);
   }
 
+  const echoMix = Number(document.getElementById("fx-echo-mix")?.value || 0) / 100;
+  if (echoMix > 0) {
+    const offEcho = offlineCtx.createDelay(2.5);
+    offEcho.delayTime.value = (60 / state.bpm) * 1.0;
+    const offEchoFb = offlineCtx.createGain();
+    offEchoFb.gain.value = 0.45;
+    const offEchoTone = offlineCtx.createBiquadFilter();
+    offEchoTone.type = "lowpass";
+    offEchoTone.frequency.value = 2400;
+    const offEchoGain = offlineCtx.createGain();
+    offEchoGain.gain.value = echoMix;
+
+    fxBus.connect(offEcho);
+    offEcho.connect(offEchoTone);
+    offEchoTone.connect(offEchoFb);
+    offEchoFb.connect(offEcho);
+    offEchoTone.connect(offEchoGain);
+    offEchoGain.connect(limiter);
+  }
+
   limiter.connect(masterOutGain);
+
   masterOutGain.connect(offlineCtx.destination);
 
   state.tracks.forEach(track => {
@@ -2248,8 +2292,8 @@ function applyMusicalStyle(styleId) {
     updateScale(st.escala_cuantizacion);
   }
   if (st.fx_sugeridos) {
-    document.getElementById("fx-autowah-on").checked = !!st.fx_sugeridos.autowah;
-    document.getElementById("fx-flanger-on").checked = !!st.fx_sugeridos.flanger;
+    document.getElementById("fx-autowah-q").value = st.fx_sugeridos.autowah ? 6 : 0;
+    document.getElementById("fx-flanger-depth").value = st.fx_sugeridos.flanger ? 45 : 0;
     if (st.fx_sugeridos.delay) document.getElementById("fx-delay-div").value = st.fx_sugeridos.delay;
     if (st.fx_sugeridos.reverb) document.getElementById("fx-reverb-space").value = st.fx_sugeridos.reverb;
     updateMasterFX();
