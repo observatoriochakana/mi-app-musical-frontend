@@ -196,10 +196,7 @@ let state = {
   activeTrackId: null,
    showGhostNotes: true,
   micClips: [],
-  importedAudioTracks: [],
-  activeVideoCam: 0,
-  videoStreams: [null, null, null],
-  mediaRecorders: [null, null, null]
+  importedAudioTracks: []
 };
 
 // 5. MOTOR DE AUDIO WEB AUDIO API + BUS MASTER + FX RACK (TODOS INICIAN EN 0)
@@ -1342,6 +1339,7 @@ function updateTrackADSR() {
 }
 
 function clearActiveTrackNotes() {
+  pushUndoState();
   const t = state.tracks.find(tr => tr.id === state.activeTrackId);
   if (t) { t.notes = []; renderPianoRoll(); showToast("🗑 Notas limpiadas"); }
 }
@@ -1357,6 +1355,7 @@ function toggleGhostNotes() {
 }
 
 function humanizeActiveTrack() {
+  pushUndoState();
   const t = state.tracks.find(tr => tr.id === state.activeTrackId);
   if (!t || t.notes.length === 0) {
     return showToast("⚠ No hay notas en la pista activa para humanizar");
@@ -3426,20 +3425,21 @@ async function createNewMusicalStyle() {
   loadStyleAndOpenStudio(newStyleObj.id);
 }
 
-
 async function saveCurrentProject() {
+  const titulo = prompt("Título para guardar en el servidor:", `Sesión Tiny Desk (${state.bpm} BPM)`);
+  if (!titulo) return;
   await fetch(`${BACKEND_URL}/api/proyectos`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
-      titulo: document.getElementById("credit-song-input").value || "Sesión Tiny Desk",
+      titulo,
       bpm: state.bpm,
-      pistas_audio_midi: state.tracks,
-      creditos: { artista: document.getElementById("credit-artist-input").value }
+      pistas_audio_midi: state.tracks
     })
   });
   showToast("💾 Sesión guardada en el servidor");
 }
+
 
 function exportProjectFileEthno() {
   if (!requireProAuth(() => exportProjectFileEthno())) return;
@@ -4816,3 +4816,33 @@ async function cloneInstrumentVariant(sourceId) {
   showToast(`🧬 Variante "${cleanName}" creada. ¡Ya puedes editarla, grabarle notas o sellarla!`);
   openSamplerModal(variant.id);
 }
+
+// ==========================================================================
+// HISTORIAL DESHACER (CTRL + Z) EN EL ESTUDIO
+// ==========================================================================
+const undoHistoryStack = [];
+
+function pushUndoState() {
+  try {
+    undoHistoryStack.push(JSON.stringify(state.tracks));
+    if (undoHistoryStack.length > 20) undoHistoryStack.shift();
+  } catch (e) {}
+}
+
+function undoLastTrackChange() {
+  if (undoHistoryStack.length === 0) {
+    return showToast("⚠ No hay acciones recientes para deshacer.");
+  }
+  const prevJson = undoHistoryStack.pop();
+  state.tracks = JSON.parse(prevJson);
+  renderTracksTCP();
+  renderPianoRoll();
+  showToast("↩ Último cambio deshecho");
+}
+
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !["INPUT", "TEXTAREA"].includes(e.target.tagName)) {
+    e.preventDefault();
+    undoLastTrackChange();
+  }
+});
