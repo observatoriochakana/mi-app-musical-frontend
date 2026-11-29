@@ -790,6 +790,37 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
     filter.connect(envGain);
     osc.start(startTime);
     osc.stop(endRelease + 0.05);
+   } else if (timbre === "pluck_warm" || timbre === "pluck_bright" || timbre === "bass_upright") {
+    // SÍNTESIS FÍSICA KARPLUS-STRONG REAL (CUERDA PULSADA ORGÁNICA)
+    const sr = ctx.sampleRate;
+    const totalLen = Math.floor(sr * (Math.max(durationSec, 0.25) + adsr.release));
+    const ksBuffer = ctx.createBuffer(1, totalLen, sr);
+    const out = ksBuffer.getChannelData(0);
+    const period = Math.max(2, Math.round(sr / freq));
+    const ring = new Float32Array(period);
+
+    // Excitación inicial de púa / dedo sobre la cuerda
+    for (let i = 0; i < period; i++) {
+      ring[i] = (Math.random() * 2 - 1) * (timbre === "pluck_bright" ? 1.0 : 0.85);
+    }
+
+    const damping = timbre === "bass_upright" ? 0.996 : timbre === "pluck_bright" ? 0.993 : 0.994;
+    const brightness = timbre === "pluck_bright" ? 0.55 : 0.42;
+    let ptr = 0;
+
+    for (let i = 0; i < totalLen; i++) {
+      const nextPtr = (ptr + 1) % period;
+      const filtered = damping * (brightness * ring[ptr] + (1 - brightness) * ring[nextPtr]);
+      out[i] = ring[ptr];
+      ring[ptr] = filtered;
+      ptr = nextPtr;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = ksBuffer;
+    src.connect(envGain);
+    src.start(startTime);
+    src.stop(endRelease + 0.05);
   } else {
     const osc = ctx.createOscillator();
     const overtone = ctx.createOscillator();
@@ -814,6 +845,7 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
     osc.stop(endRelease + 0.05);
     overtone.stop(endRelease + 0.05);
   }
+
 }
 
 function auditionInstrument(instId) {
@@ -911,7 +943,9 @@ function startSequencerLoop() {
       if (track.muted) return;
       if (anySolo && !track.solo) return;
 
-      const notesAtStep = track.notes.filter(n => n.step === state.currentStep);
+   const trackCycle = track.loopSteps || state.totalSteps;
+   const localStep = state.currentStep % trackCycle;
+   const notesAtStep = track.notes.filter(n => n.step === localStep);
         const trackDest = createTrackFxChain(audioCtx, autoWahFilter, track.fx);
       notesAtStep.forEach(n => {
         const inst = state.catalog.instrumentos.find(i => i.id === track.instrumentId) || state.catalog.instrumentos[0];
@@ -1045,6 +1079,19 @@ function renderTracksTCP() {
           <input type="range" min="-1" max="1" step="0.1" value="${track.pan}"
             oninput="updateTrackMix(${track.id}, 'pan', this.value)" style="width: 62%;" />
         </div>
+
+             <div class="fader-pan-row" style="margin-top:0.25rem;">
+       <span>Ciclo Polirritmia:</span>
+       <select class="warm-select" style="padding:0.1rem 0.3rem; font-size:0.72rem;" onchange="setTrackLoopSteps(${track.id}, this.value)">
+         <option value="64" ${(track.loopSteps || 64) === 64 ? "selected" : ""}>64 pasos (4 comp.)</option>
+         <option value="48" ${track.loopSteps === 48 ? "selected" : ""}>48 pasos (6/8)</option>
+         <option value="32" ${track.loopSteps === 32 ? "selected" : ""}>32 pasos (2 comp.)</option>
+         <option value="24" ${track.loopSteps === 24 ? "selected" : ""}>24 pasos (Polirritmia)</option>
+         <option value="16" ${track.loopSteps === 16 ? "selected" : ""}>16 pasos (1 comp.)</option>
+         <option value="12" ${track.loopSteps === 12 ? "selected" : ""}>12 pasos (Ternario)</option>
+       </select>
+     </div>
+
       </div>
 
       ${track.fxOpen ? `
@@ -1188,6 +1235,63 @@ function updateTrackMix(trackId, prop, val) {
     if (panLabel) {
       panLabel.textContent = t.pan === 0 ? "Centro" : (t.pan < 0 ? `L ${Math.abs(t.pan)}` : `R ${t.pan}`);
     }
+  }
+}
+
+function setTrackLoopSteps(trackId, steps) {
+  const t = state.tracks.find(tr => tr.id === trackId);
+  if (!t) return;
+  t.loopSteps = Number(steps) || 64;
+  showToast(`🥁 Ciclo de "${t.name}": ${t.loopSteps} pasos`);
+}
+
+function renderLivePadsView() {
+  const notesGrid = document.getElementById("live-pads-notes-grid");
+  const tracksGrid = document.getElementById("live-pads-tracks-grid");
+  if (!notesGrid || !tracksGrid) return;
+
+  const scaleObj = SCALES_MAP[state.scale] || SCALES_MAP["Pentatónica Menor"];
+  const intervals = Array.from(scaleObj.intervals).sort((a, b) => a - b);
+  const noteNames = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const baseMidi = (state.baseOctave + 1) * 12;
+
+  // 12 Pads melódicos afinados automáticamente a la escala activa
+  const padNotes = [];
+  for (let oct = 0; oct < 2; oct++) {
+    intervals.forEach(iv => {
+      if (padNotes.length < 12) padNotes.push(baseMidi + oct * 12 + iv);
+    });
+  }
+
+  notesGrid.innerHTML = padNotes.map(midi => {
+    const label = `${noteNames[midi % 12]}${Math.floor(midi / 12) - 1}`;
+    return `<button class="style-preset-btn" style="text-align:center; padding:0.9rem 0.4rem; border-color:var(--amber-primary);"
+      onpointerdown="playLiveMidiPad(${midi})">
+      <strong style="font-size:1.05rem;">${label}</strong>
+      <span style="font-size:0.7rem;">${state.scale}</span>
+    </button>`;
+  }).join("");
+
+  // Pads de activación / Mute de cada pista en vivo
+  tracksGrid.innerHTML = state.tracks.map(tr => `
+    <button class="style-preset-btn" onclick="toggleTrackMute(${tr.id}); renderLivePadsView();"
+      style="border-color:${tr.muted ? "var(--border-warm)" : "var(--sage-green)"}; opacity:${tr.muted ? "0.5" : "1"};">
+      <strong>${tr.muted ? "🔇" : "🔊"} ${tr.name}</strong>
+      <span>${tr.muted ? "Silenciada (Tocar para activar)" : "Activa en mezcla"}</span>
+    </button>
+  `).join("");
+}
+
+function playLiveMidiPad(midi) {
+  initAudioEngine();
+  const activeTrack = state.tracks.find(t => t.id === state.activeTrackId);
+  if (!activeTrack) return;
+  const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos;
+  const trackDest = createTrackFxChain(audioCtx, autoWahFilter, activeTrack.fx);
+  triggerInstrumentVoice(audioCtx, trackDest, inst, midi, audioCtx.currentTime, 0.4, activeTrack.volume, activeTrack.pan, activeTrack.fx?.autotune || 0);
+  if (state.isRecordingMidi && state.isPlaying) {
+    activeTrack.notes.push({ midi, step: state.currentStep, len: 2 });
+    renderPianoRoll();
   }
 }
 

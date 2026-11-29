@@ -249,9 +249,13 @@
       </aside>
 
       <section class="editor-center">
-        <div class="editor-tabs">
-          <button class="editor-tab active" data-tab="pianoroll" onclick="switchEditorTab('pianoroll')">🎹 Piano Roll &amp; Secuenciador</button>
-        </div>
+
+     <div class="editor-tabs">
+       <button class="editor-tab active" data-tab="pianoroll" onclick="switchEditorTab('pianoroll')">🎹 Piano Roll &amp; Secuenciador</button>
+       <button class="editor-tab" data-tab="livepads" onclick="switchEditorTab('livepads')">🎛 Modo Escenario (Live Pads)</button>
+     </div>
+
+
 
         <div id="tab-pianoroll" class="editor-tab-content active">
           <div class="pianoroll-toolbar">
@@ -327,7 +331,21 @@
           </div>
         </div>
 
+             <div id="tab-livepads" class="editor-tab-content" style="padding: 1rem;">
+       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.8rem;">
+         <div>
+           <h4 style="color:var(--amber-primary);">🎛 Mesa de Interpretación en Vivo (Pads Táctiles)</h4>
+           <p class="muted-text small-text">Toca notas de la escala activa en tiempo real o activa/silencia tus pistas al vuelo.</p>
+         </div>
+         <button class="btn-primary-warm btn-xs" onclick="generateGrooveForCurrentTracks(true)">🎲 Nuevo Groove en Vivo</button>
+       </div>
+       <div id="live-pads-notes-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap:0.55rem; margin-bottom:1.1rem;"></div>
+       <h5 style="color:var(--text-muted); margin-bottom:0.5rem;">🎚 Lanzador / Mute Rápido de Pistas</h5>
+       <div id="live-pads-tracks-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:0.55rem;"></div>
+     </div>
+
       </section>
+
       <!-- COLUMNA DERECHA: FX RACK & MASTER -->
       <aside class="fx-rack-panel">
         <div class="panel-header-row">
