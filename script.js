@@ -542,6 +542,19 @@ function noteNameToMidi(noteStr) {
   if (!match) return 60;
   return (parseInt(match[2], 10) + 1) * 12 + (map[match[1]] ?? 0);
 }
+function quantizeMidiToActiveScale(midiNote) {
+  const scaleObj = SCALES_MAP[state.scale] || SCALES_MAP["Cromática"];
+  const intervals = Array.from(scaleObj.intervals);
+  if (intervals.length === 0 || intervals.length === 12) return midiNote;
+  let best = midiNote, minDiff = 99;
+  for (let c = midiNote - 4; c <= midiNote + 4; c++) {
+    if (intervals.includes(((c % 12) + 12) % 12) && Math.abs(c - midiNote) < minDiff) {
+      minDiff = Math.abs(c - midiNote);
+      best = c;
+    }
+  }
+  return best;
+}
 
 // 7. SÍNTESIS FÍSICA ORGÁNICA POR TIMBRE ÉTNICO + ADSR
 function createTrackFxChain(ctx, destNode, trackFx) {
@@ -1393,6 +1406,22 @@ function updatePianoRollCursor() {
   konvaCursorLayer.batchDraw();
 }
 
+function isTimeSignatureBeatAccent(step, sig) {
+  if (sig === "6/8") return step % 3 === 0;
+  if (sig === "3/4") return step % 4 === 0;
+  if (sig === "7/8") {
+    const posInBar = step % 14;
+    return posInBar === 0 || posInBar === 4 || posInBar === 8; // Agrupación 2 + 2 + 3
+  }
+  return step % 4 === 0;
+}
+
+function isTimeSignatureBarStart(step, sig) {
+  if (sig === "6/8" || sig === "3/4") return step % 12 === 0;
+  if (sig === "7/8") return step % 14 === 0;
+  return step % 16 === 0;
+}
+
 function renderPianoRoll() {
   const container = document.getElementById("konva-pianoroll");
   if (!container || typeof Konva === "undefined") return;
@@ -1405,6 +1434,7 @@ function renderPianoRoll() {
   const leftMargin = 54;
   const width = leftMargin + cols * cellW;
   const height = rows * cellH;
+  const sig = state.timeSignature || "4/4";
 
   if (!konvaStage) {
     konvaStage = new Konva.Stage({ container: "konva-pianoroll", width, height });
@@ -1438,24 +1468,29 @@ function renderPianoRoll() {
 
     for (let c = 0; c < cols; c++) {
       const x = leftMargin + c * cellW;
-      const isBeat = c % 4 === 0;
+      const isBar = isTimeSignatureBarStart(c, sig);
+      const isBeat = isTimeSignatureBeatAccent(c, sig);
+
       const cell = new Konva.Rect({
         x, y, width: cellW, height: cellH,
-        fill: inScale ? (isBeat ? "#1f1a16" : "#181411") : "#120f0d",
-        stroke: isBeat ? "#4a3d33" : "#2a221c",
-        strokeWidth: 1
+        fill: inScale ? (isBar ? "#27201a" : isBeat ? "#1f1a16" : "#181411") : "#120f0d",
+        stroke: isBar ? "#7a5b3e" : (isBeat ? "#4a3d33" : "#2a221c"),
+        strokeWidth: isBar ? 1.5 : 1
       });
+
       cell.on("dblclick dbltap", () => {
         if (!activeTrack) return;
         initAudioEngine();
-        activeTrack.notes.push({ midi, step: c, len: 2 });
-        const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos;
+        pushUndoState();
+        activeTrack.notes.push({ midi, step: c, len: sig === "6/8" ? 3 : 2, vel: 0.9 });
+        const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
         triggerInstrumentVoice(audioCtx, autoWahFilter, inst, midi, audioCtx.currentTime, 0.25, activeTrack.volume, activeTrack.pan, activeTrack.fx?.autotune || 0);
         renderPianoRoll();
       });
       konvaGridLayer.add(cell);
     }
 
+    // Notas fantasma de otras pistas
     if (state.showGhostNotes) {
       state.tracks.forEach(otherTrack => {
         if (otherTrack.id === state.activeTrackId || otherTrack.muted) return;
@@ -1470,20 +1505,70 @@ function renderPianoRoll() {
       });
     }
 
+    // Notas editables de la pista activa (Arrastrar + Estirar + Clic derecho borrar)
     if (activeTrack) {
       activeTrack.notes.filter(n => n.midi === midi).forEach(noteObj => {
+        const noteLen = Math.max(1, noteObj.len || 1);
+        const noteW = noteLen * cellW - 2;
+        const startX = leftMargin + noteObj.step * cellW + 1;
+        const startY = y + 2;
+
         const nRect = new Konva.Rect({
-          x: leftMargin + noteObj.step * cellW + 1, y: y + 2,
-          width: (noteObj.len || 1) * cellW - 2, height: cellH - 4,
-          fill: "#e88d38", cornerRadius: 4
+          x: startX, y: startY,
+          width: noteW, height: cellH - 4,
+          fill: "#e88d38", stroke: "#fff3e0", strokeWidth: 0.8,
+          cornerRadius: 4, draggable: true
         });
-        nRect.on("click tap contextmenu", (e) => {
+
+        // Restringir movimiento dentro de la cuadrícula
+        nRect.dragBoundFunc((pos) => ({
+          x: Math.max(leftMargin + 1, Math.min(leftMargin + (cols - noteLen) * cellW + 1, pos.x)),
+          y: Math.max(2, Math.min((rows - 1) * cellH + 2, pos.y))
+        }));
+
+        nRect.on("dragend", () => {
+          pushUndoState();
+          const newStep = Math.round((nRect.x() - leftMargin - 1) / cellW);
+          const newRow = Math.round((nRect.y() - 2) / cellH);
+          noteObj.step = Math.max(0, Math.min(cols - noteLen, newStep));
+          noteObj.midi = baseMidi + (rows - 1 - Math.max(0, Math.min(rows - 1, newRow)));
+
+          initAudioEngine();
+          const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
+          triggerInstrumentVoice(audioCtx, autoWahFilter, inst, noteObj.midi, audioCtx.currentTime, 0.2, activeTrack.volume, activeTrack.pan, activeTrack.fx?.autotune || 0);
+          renderPianoRoll();
+        });
+
+        // Clic derecho para eliminar nota
+        nRect.on("contextmenu", (e) => {
           e.evt.preventDefault();
+          pushUndoState();
           const realIdx = activeTrack.notes.indexOf(noteObj);
           if (realIdx > -1) activeTrack.notes.splice(realIdx, 1);
           renderPianoRoll();
         });
-        konvaGridLayer.add(nRect);
+
+        // Tirador derecho para estirar/acortar duración de la nota
+        const resizeHandle = new Konva.Rect({
+          x: startX + noteW - 6, y: startY + 2,
+          width: 6, height: cellH - 8,
+          fill: "#fff5e6", cornerRadius: 2, draggable: true
+        });
+
+        resizeHandle.dragBoundFunc((pos) => ({
+          x: Math.max(startX + cellW - 8, Math.min(leftMargin + cols * cellW - 7, pos.x)),
+          y: startY + 2
+        }));
+
+        resizeHandle.on("dragend", () => {
+          pushUndoState();
+          const newRightEdge = resizeHandle.x() + 6;
+          const newSteps = Math.max(1, Math.round((newRightEdge - startX + 2) / cellW));
+          noteObj.len = Math.min(cols - noteObj.step, newSteps);
+          renderPianoRoll();
+        });
+
+        konvaGridLayer.add(nRect, resizeHandle);
       });
     }
   }
@@ -2830,8 +2915,16 @@ function updateBpm(val) {
 function updateGridSnap(val) { state.gridSnap = Number(val); }
 function updateSwing(val) { state.swing = Number(val); }
 function updateScale(val) { state.scale = val; renderPianoRoll(); showToast(`🎼 Escala activa: ${val}`); }
-function updateBaseTuning(val) { state.baseTuning = Number(val); showToast(`🎛 Afinación La4 = ${val} Hz`); }
-
+function updateBaseTuning(val) {
+  state.baseTuning = Number(val);
+  if (typeof refreshEthnicDronePitch === "function") refreshEthnicDronePitch();
+  showToast(`🎛 Afinación La4 = ${val} Hz`);
+}
+function updateTimeSignature(val) {
+  state.timeSignature = val || "4/4";
+  renderPianoRoll();
+  showToast(`🥁 Compás activo: ${state.timeSignature}`);
+}
 function renderCatalog() {
 const countEl = document.getElementById("hero-inst-count");
 if (countEl) countEl.textContent = state.catalog.instrumentos.length;
@@ -3042,6 +3135,8 @@ function loadCatalogFromLocalBackup() {
   } catch (e) {}
 }
 
+let backendRetryTimer = null;
+
 async function syncWithBackend() {
   loadCatalogFromLocalBackup();
   const pill = document.getElementById("backend-status");
@@ -3051,14 +3146,16 @@ async function syncWithBackend() {
     if (!res.ok) throw new Error("Offline");
     const data = await res.json();
 
-    // Fusionar instrumentos de Render que no estén aún en el dispositivo (por nombre)
+    // Fusionar instrumentos de Render que no estén aún en el dispositivo
     if (Array.isArray(data.instrumentos)) {
       data.instrumentos.forEach(remoteInst => {
-        const exists = state.catalog.instrumentos.some(
+        const idx = state.catalog.instrumentos.findIndex(
           localInst => localInst.nombre.toLowerCase() === remoteInst.nombre.toLowerCase()
         );
-        if (!exists) {
+        if (idx === -1) {
           state.catalog.instrumentos.push(remoteInst);
+        } else if (remoteInst.sealed) {
+          state.catalog.instrumentos[idx].sealed = true;
         }
       });
     }
@@ -3068,16 +3165,29 @@ async function syncWithBackend() {
     }
 
     saveCatalogToLocalBackup();
-    pill.className = "status-pill status-online";
-    text.textContent = "Render Online";
+    if (pill) pill.className = "status-pill status-online";
+    if (text) text.textContent = "Render Online";
+
+    if (backendRetryTimer) {
+      clearInterval(backendRetryTimer);
+      backendRetryTimer = null;
+    }
   } catch (e) {
-    pill.className = "status-pill status-offline";
-    text.textContent = "Modo Local";
+    if (pill) pill.className = "status-pill status-offline";
+    if (text) text.textContent = "Despertando Render...";
+
+    // Reintentar automáticamente cada 12 segundos hasta conectar
+    if (!backendRetryTimer) {
+      backendRetryTimer = setInterval(() => {
+        syncWithBackend();
+      }, 12000);
+    }
   }
   renderCatalog();
   renderStylesSelectors();
   if (state.tracks.length === 0) { addNewTrack(1); addNewTrack(2); }
 }
+
 
 async function pushInstrumentToCloud(instObj) {
   try {
@@ -4651,7 +4761,6 @@ async function switchCommunityTab(tabName) {
     } catch (e) {
       container.innerHTML = `<p class="feedback-msg">⚠ Esperando conexión con Render. Intenta en unos segundos.</p>`;
     }
-  } else if (tabName === "instrumentos") {
     const sorted = [...state.catalog.instrumentos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
     container.innerHTML = `
       <div style="display:flex; justify-content:space-between; align-items:center;">
@@ -4846,3 +4955,115 @@ document.addEventListener("keydown", (e) => {
     undoLastTrackChange();
   }
 });
+
+// ==========================================================================
+// MÓDULO DE BORDÓN CONTINUO / DRONE ORGÁNICO (TÓNICA + QUINTA + RESPIRACIÓN)
+// ==========================================================================
+let droneNodes = null;
+
+function toggleEthnicDrone() {
+  initAudioEngine();
+  const btn = document.getElementById("btn-ethnic-drone");
+
+  if (droneNodes) {
+    // Apagar bordón suavemente
+    const now = audioCtx.currentTime;
+    droneNodes.master.gain.setTargetAtTime(0.0001, now, 0.15);
+    const oldNodes = droneNodes;
+    droneNodes = null;
+    setTimeout(() => {
+      try {
+        oldNodes.oscRoot.stop();
+        oldNodes.oscFifth.stop();
+        oldNodes.oscOct.stop();
+        oldNodes.lfo.stop();
+      } catch (e) {}
+    }, 500);
+
+    if (btn) {
+      btn.textContent = "🌬 Bordón: OFF";
+      btn.classList.remove("active-play");
+    }
+    showToast("🌬 Bordón apagado");
+    return;
+  }
+
+  // Encender bordón continuo
+  const rootMidi = Number(document.getElementById("drone-root-select")?.value || 38);
+  const vol = Number(document.getElementById("drone-volume-slider")?.value || 0.18);
+  const now = audioCtx.currentTime;
+
+  const oscRoot = audioCtx.createOscillator();
+  const oscFifth = audioCtx.createOscillator();
+  const oscOct = audioCtx.createOscillator();
+
+  oscRoot.type = "sawtooth";
+  oscFifth.type = "triangle";
+  oscOct.type = "sine";
+
+  oscRoot.frequency.setValueAtTime(midiToFreq(rootMidi), now);
+  oscFifth.frequency.setValueAtTime(midiToFreq(rootMidi + 7), now);
+  oscOct.frequency.setValueAtTime(midiToFreq(rootMidi + 12), now);
+
+  const gRoot = audioCtx.createGain();
+  const gFifth = audioCtx.createGain();
+  const gOct = audioCtx.createGain();
+  gRoot.gain.value = 0.55;
+  gFifth.gain.value = 0.30;
+  gOct.gain.value = 0.25;
+
+  // Filtro cálido con LFO lento para simular respiración / cuerdas simpáticas
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = "lowpass";
+  filter.frequency.value = 340;
+  filter.Q.value = 2.8;
+
+  const lfo = audioCtx.createOscillator();
+  const lfoGain = audioCtx.createGain();
+  lfo.type = "sine";
+  lfo.frequency.value = 0.18; // Respiración lenta cada ~5.5 segundos
+  lfoGain.gain.value = 130;
+  lfo.connect(lfoGain);
+  lfoGain.connect(filter.frequency);
+
+  const master = audioCtx.createGain();
+  master.gain.setValueAtTime(0.0001, now);
+  master.gain.setTargetAtTime(vol, now, 0.25);
+
+  oscRoot.connect(gRoot);
+  oscFifth.connect(gFifth);
+  oscOct.connect(gOct);
+  gRoot.connect(filter);
+  gFifth.connect(filter);
+  gOct.connect(filter);
+
+  filter.connect(master);
+  master.connect(autoWahFilter);
+
+  oscRoot.start(now);
+  oscFifth.start(now);
+  oscOct.start(now);
+  lfo.start(now);
+
+  droneNodes = { oscRoot, oscFifth, oscOct, lfo, filter, master };
+
+  if (btn) {
+    btn.textContent = "🌬 Bordón: ON";
+    btn.classList.add("active-play");
+  }
+  showToast("🌬 Bordón continuo activado (Tónica + 5ª)");
+}
+
+function refreshEthnicDronePitch() {
+  if (!droneNodes || !audioCtx) return;
+  const rootMidi = Number(document.getElementById("drone-root-select")?.value || 38);
+  const now = audioCtx.currentTime;
+  droneNodes.oscRoot.frequency.setTargetAtTime(midiToFreq(rootMidi), now, 0.08);
+  droneNodes.oscFifth.frequency.setTargetAtTime(midiToFreq(rootMidi + 7), now, 0.08);
+  droneNodes.oscOct.frequency.setTargetAtTime(midiToFreq(rootMidi + 12), now, 0.08);
+}
+
+function updateEthnicDroneVolume(val) {
+  if (!droneNodes || !audioCtx) return;
+  droneNodes.master.gain.setTargetAtTime(Number(val), audioCtx.currentTime, 0.05);
+}

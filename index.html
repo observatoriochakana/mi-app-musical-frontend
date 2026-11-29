@@ -194,6 +194,29 @@
           <option value="Pelog">Pelog (Gamelán / Indonesia)</option>
         </select>
       </div>
+      <div class="strip-group">
+        <label for="timesig-select">Compás:</label>
+        <select id="timesig-select" class="warm-select" onchange="updateTimeSignature(this.value)">
+          <option value="4/4" selected>4/4 (Binario)</option>
+         <option value="6/8">6/8 (Cueca / Purrún / Jig)</option>
+         <option value="3/4">3/4 (Vals / Folclore)</option>
+          <option value="7/8">7/8 (Oriental / Asimétrico)</option>
+        </select>
+      </div>
+      <div class="strip-group">
+  <button id="btn-ethnic-drone" class="transport-btn" onclick="toggleEthnicDrone()" title="Activar bordón continuo de Tónica y Quinta">🌬 Bordón: OFF</button>
+  <select id="drone-root-select" class="warm-select" onchange="refreshEthnicDronePitch()" title="Nota tónica del bordón">
+    <option value="36">C2 (Do)</option>
+    <option value="38" selected>D2 (Re)</option>
+    <option value="40">E2 (Mi)</option>
+    <option value="41">F2 (Fa)</option>
+    <option value="43">G2 (Sol)</option>
+    <option value="45">A2 (La)</option>
+    <option value="47">B2 (Si)</option>
+  </select>
+  <input type="range" id="drone-volume-slider" min="0" max="0.5" step="0.02" value="0.18" oninput="updateEthnicDroneVolume(this.value)" style="width:65px; accent-color:var(--amber-primary);" title="Volumen del bordón" />
+</div>
+
 
         <div class="strip-group">
         <label>Afinación Ref. (Hz):</label>
@@ -273,7 +296,7 @@
               <button class="btn-primary-warm btn-xs" onclick="generateGrooveForCurrentTracks(true)" title="Generar nueva variación rítmica y melódica">🎲 Nuevo Groove</button>
               <button id="btn-hum-to-midi" class="btn-secondary-warm btn-xs" onclick="toggleHumToMidi()">🎤 Tararear → MIDI</button>
               <button id="btn-hum-stop" class="btn-danger btn-xs" onclick="stopHumToMidi()" disabled>⏹ Parar</button>
-              <div id="hum-review-bar" class="hidden" style="display:flex; align-items:center; gap:0.4rem; background:var(--bg-card); padding:0.25rem 0.6rem; border-radius:6px; border:1px solid var(--amber-primary);">
+              <div id="hum-review-bar" class="hidden" style="align-items:center; gap:0.4rem; background:var(--bg-card); padding:0.25rem 0.6rem; border-radius:6px; border:1px solid var(--amber-primary);">
                 <span id="hum-review-label" class="mono-badge">🎶 Toma lista</span>
                 <button id="btn-hum-preview" class="btn-xs btn-secondary-warm" onclick="togglePreviewHumTake()">▶ Escuchar</button>
                 <button class="btn-xs btn-primary-warm" onclick="promoteHumTakeToNewTrack()">+ Subir como Pista</button>
