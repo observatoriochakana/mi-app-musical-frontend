@@ -2902,9 +2902,66 @@ async function uploadSampleToServer() {
 let stylePreviewTimer = null;
 let stylePreviewStep = 0;
 
+let styleBlocksState = [
+  { id: 1, name: "Intro", bars: 1, dev: "soft_intro" },
+  { id: 2, name: "Cuerpo", bars: 2, dev: "full_groove" },
+  { id: 3, name: "Fin", bars: 1, dev: "fade_cadence" }
+];
+
+function renderStyleBlocksUI() {
+  const listEl = document.getElementById("style-blocks-list");
+  if (!listEl) return;
+
+  listEl.innerHTML = styleBlocksState.map(blk => `
+    <div style="display:grid; grid-template-columns: 1.1fr 0.75fr 1.5fr auto; gap:0.4rem; align-items:center; background:var(--bg-card); padding:0.45rem; border-radius:6px; border:1px solid var(--border-warm);">
+      <input type="text" class="warm-input" style="padding:0.25rem 0.45rem; font-size:0.78rem;" value="${blk.name}"
+        onchange="updateStyleBlock(${blk.id}, 'name', this.value)" placeholder="Nombre (ej: Intro, Trance)" />
+      <select class="warm-select" style="padding:0.25rem 0.35rem; font-size:0.75rem;" onchange="updateStyleBlock(${blk.id}, 'bars', Number(this.value))">
+        <option value="1" ${blk.bars === 1 ? "selected" : ""}>1 compás</option>
+        <option value="2" ${blk.bars === 2 ? "selected" : ""}>2 compases</option>
+        <option value="3" ${blk.bars === 3 ? "selected" : ""}>3 compases</option>
+        <option value="4" ${blk.bars === 4 ? "selected" : ""}>4 compases</option>
+      </select>
+      <select class="warm-select" style="padding:0.25rem 0.35rem; font-size:0.75rem;" onchange="updateStyleBlock(${blk.id}, 'dev', this.value)">
+        <option value="soft_intro" ${blk.dev === "soft_intro" ? "selected" : ""}>🌬 Entrada Suave (Drone + Melodía)</option>
+        <option value="build_up" ${blk.dev === "build_up" ? "selected" : ""}>📈 Crescendo / Suma Progresiva</option>
+        <option value="full_groove" ${blk.dev === "full_groove" ? "selected" : ""}>🔥 Desarrollo Pleno (Todos activos)</option>
+        <option value="perc_break" ${blk.dev === "perc_break" ? "selected" : ""}>🥁 Corte Rítmico / Solo Percusión</option>
+        <option value="melodic_solo" ${blk.dev === "melodic_solo" ? "selected" : ""}>🎶 Solo Melódico / Improvisación</option>
+        <option value="fade_cadence" ${blk.dev === "fade_cadence" ? "selected" : ""}>🌅 Cierre / Cadencia Final</option>
+      </select>
+      <button type="button" class="ms-btn" onclick="removeStyleSectionBlock(${blk.id})" title="Quitar bloque">✕</button>
+    </div>
+  `).join("");
+}
+
+function addStyleSectionBlock() {
+  const defaultNames = ["Puente", "Desarrollo", "Clímax", "Solo", "Variación"];
+  const nextName = defaultNames[styleBlocksState.length % defaultNames.length];
+  styleBlocksState.push({
+    id: Date.now() + Math.floor(Math.random() * 999),
+    name: `${nextName} ${styleBlocksState.length + 1}`,
+    bars: 1,
+    dev: "build_up"
+  });
+  renderStyleBlocksUI();
+}
+
+function removeStyleSectionBlock(id) {
+  if (styleBlocksState.length <= 1) return showToast("⚠ Debe haber al menos 1 bloque en la estructura");
+  styleBlocksState = styleBlocksState.filter(b => b.id !== id);
+  renderStyleBlocksUI();
+}
+
+function updateStyleBlock(id, prop, val) {
+  const blk = styleBlocksState.find(b => b.id === id);
+  if (blk) blk[prop] = val;
+}
+
 function openNewStyleModal() {
   stopStylePreview();
   document.getElementById("new-style-modal").classList.remove("hidden");
+  renderStyleBlocksUI();
   syncStyleTrackRolesUI();
 }
 
@@ -2999,7 +3056,19 @@ function syncStyleTrackRolesUI(presetRoles = {}) {
 function stopStylePreview() {
   if (stylePreviewTimer) { clearInterval(stylePreviewTimer); stylePreviewTimer = null; }
   const btn = document.getElementById("btn-preview-new-style");
-  if (btn) btn.textContent = "🔊 Preview en Vivo (Intro→Cuerpo→Fin)";
+  if (btn) btn.textContent = "🔊 Preview en Vivo (Todos los Bloques)";
+}
+
+function getBlockAtStep(stepIndex) {
+  let accSteps = 0;
+  for (const blk of styleBlocksState) {
+    const blkSteps = (blk.bars || 1) * 16;
+    if (stepIndex >= accSteps && stepIndex < accSteps + blkSteps) {
+      return { block: blk, localStep: stepIndex - accSteps, totalBlkSteps: blkSteps };
+    }
+    accSteps += blkSteps;
+  }
+  return { block: styleBlocksState[0] || { name: "Cuerpo", dev: "full_groove" }, localStep: stepIndex % 16, totalBlkSteps: 16 };
 }
 
 function togglePreviewNewStyle() {
@@ -3012,38 +3081,40 @@ function togglePreviewNewStyle() {
   const roleSelects = Array.from(document.querySelectorAll("#style-track-roles-container select[data-inst-role]"));
   if (roleSelects.length === 0) return showToast("⚠ Agrega al menos un instrumento");
 
-  const useIntro = document.getElementById("block-intro-on")?.checked;
-  const useOutro = document.getElementById("block-outro-on")?.checked;
   const previewTracks = roleSelects.map(sel => {
     const found = state.catalog.instrumentos.find(i => i.nombre.toLowerCase().includes(sel.dataset.instRole.toLowerCase())) || state.catalog.instrumentos[0];
     return { inst: found, role: sel.value, rootMidi: noteNameToMidi(found?.nota_raiz || "C3") };
   });
 
+  const totalCycleSteps = Math.max(16, styleBlocksState.reduce((sum, b) => sum + (b.bars || 1) * 16, 0));
   const btn = document.getElementById("btn-preview-new-style");
   stylePreviewStep = 0;
   const stepSec = 60 / bpm / 4;
   const isTernary = compas === "6/8" || compas === "3/4";
 
   stylePreviewTimer = setInterval(() => {
-    const bar = Math.floor(stylePreviewStep / 16); // 0=Intro, 1-2=Cuerpo, 3=Fin
-    const blockName = (bar === 0 && useIntro) ? "INTRO" : (bar === 3 && useOutro) ? "FIN" : "CUERPO";
-    if (btn) btn.textContent = `⏹ [${blockName}] Detener Preview`;
+    const { block, localStep, totalBlkSteps } = getBlockAtStep(stylePreviewStep);
+    if (btn) btn.textContent = `⏹ [${block.name.toUpperCase()}] Detener Preview`;
 
     previewTracks.forEach((pt, idx) => {
-      // En INTRO solo entran melodía/drone; en FIN baja la densidad de arpegios
-      if (blockName === "INTRO" && (pt.role === "syncopated" || pt.role === "arpeggio")) return;
-      if (blockName === "FIN" && pt.role === "arpeggio" && stylePreviewStep >= 56) return;
+      if (block.dev === "soft_intro" && (pt.role === "syncopated" || pt.role === "arpeggio")) return;
+      if (block.dev === "build_up" && localStep < totalBlkSteps / 2 && idx > 1) return;
+      if (block.dev === "perc_break" && (pt.role === "melody" || pt.role === "drone")) return;
+      if (block.dev === "melodic_solo" && pt.role === "arpeggio") return;
+      if (block.dev === "fade_cadence" && localStep >= totalBlkSteps - 6 && pt.role !== "drone" && pt.role !== "melody") return;
 
       let play = false, midi = pt.rootMidi, dur = stepSec * 1.5;
       if (pt.role === "pulse") play = isTernary ? (stylePreviewStep % 3 === 0) : (stylePreviewStep % 4 === 0);
       else if (pt.role === "syncopated") { play = isTernary ? (stylePreviewStep % 6 === 2 || stylePreviewStep % 6 === 5) : (stylePreviewStep % 4 === 2); midi += (intervals[2 % intervals.length] || 5); }
       else if (pt.role === "arpeggio") { play = (stylePreviewStep % 2 === 0); midi += (intervals[(stylePreviewStep / 2 + idx) % intervals.length] || 0); dur = stepSec; }
       else if (pt.role === "melody") { play = (stylePreviewStep % 4 === 0 && Math.random() > 0.25); midi += (intervals[Math.floor(Math.random() * intervals.length)] || 0) + 12; dur = stepSec * 3; }
-      else if (pt.role === "drone") { play = (stylePreviewStep % 16 === 0); dur = stepSec * 15; }
+      else if (pt.role === "drone") { play = (localStep === 0); dur = stepSec * (totalBlkSteps - 1); }
 
-      if (play) triggerInstrumentVoice(audioCtx, autoWahFilter, pt.inst, midi, audioCtx.currentTime, dur, blockName === "INTRO" ? 0.55 : 0.75, (idx % 2 === 0 ? -0.2 : 0.2), 0);
+      const dyn = block.dev === "soft_intro" ? 0.52 : block.dev === "fade_cadence" ? 0.58 : 0.78;
+      if (play) triggerInstrumentVoice(audioCtx, autoWahFilter, pt.inst, midi, audioCtx.currentTime, dur, dyn, (idx % 2 === 0 ? -0.2 : 0.2), 0);
     });
-    stylePreviewStep = (stylePreviewStep + 1) % 64;
+
+    stylePreviewStep = (stylePreviewStep + 1) % totalCycleSteps;
   }, stepSec * 1000);
 }
 
@@ -3065,11 +3136,7 @@ async function createNewMusicalStyle() {
     fx_sugeridos: { autowah: false, flanger: false, delay: "off", reverb: "Sala" },
     plantilla_pistas: rawTracks.length > 0 ? rawTracks : ["Quena", "Charango", "Kultrún"],
     roles_pistas: trackRoles,
-    bloques: {
-      intro: document.getElementById("block-intro-on")?.checked ?? true,
-      cuerpo: true,
-      fin: document.getElementById("block-outro-on")?.checked ?? true
-    }
+    bloques: JSON.parse(JSON.stringify(styleBlocksState))
   };
 
   state.catalog.estilos_musicales.push(newStyleObj);
@@ -3077,9 +3144,10 @@ async function createNewMusicalStyle() {
   renderStylesSelectors();
   closeNewStyleModal();
   fetch(`${BACKEND_URL}/api/estilos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newStyleObj) }).catch(() => {});
-  showToast(`🎼 Estilo "${nombre}" creado (Intro • Cuerpo • Fin)`);
+  showToast(`🎼 Estilo "${nombre}" creado con ${styleBlocksState.length} bloque(s)`);
   loadStyleAndOpenStudio(newStyleObj.id);
 }
+
 
 async function saveCurrentProject() {
   await fetch(`${BACKEND_URL}/api/proyectos`, {

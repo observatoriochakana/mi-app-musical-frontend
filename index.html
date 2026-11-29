@@ -701,24 +701,15 @@
           </select>
         </div>
 
-        <!-- ESTRUCTURA EN BLOQUES: INTRO / CUERPO / FIN -->
-        <div style="background:var(--bg-deep); border:1px solid var(--border-warm); border-radius:8px; padding:0.65rem;">
-          <div class="small-label" style="color:var(--amber-primary); font-weight:700; margin-bottom:0.4rem;">🧱 Estructura por Bloques (Intro • Cuerpo • Fin):</div>
-          <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:0.45rem; font-size:0.75rem;">
-            <label style="background:var(--bg-card); padding:0.45rem; border-radius:6px; border:1px solid var(--border-warm);">
-              <input type="checkbox" id="block-intro-on" checked /> <strong>1. Intro (1 comp.)</strong>
-              <div class="muted-text" style="font-size:0.7rem;">Entrada suave / Drone / Melodía</div>
-            </label>
-            <label style="background:var(--bg-card); padding:0.45rem; border-radius:6px; border:1px solid var(--amber-primary);">
-              <input type="checkbox" id="block-body-on" checked disabled /> <strong>2. Cuerpo (2 comp.)</strong>
-              <div class="muted-text" style="font-size:0.7rem;">Ritmo completo y energía</div>
-            </label>
-            <label style="background:var(--bg-card); padding:0.45rem; border-radius:6px; border:1px solid var(--border-warm);">
-              <input type="checkbox" id="block-outro-on" checked /> <strong>3. Fin (1 comp.)</strong>
-              <div class="muted-text" style="font-size:0.7rem;">Cierre / Cadencia final</div>
-            </label>
+        <!-- ESTRUCTURA DINÁMICA POR BLOQUES -->
+        <div style="background:var(--bg-deep); border:1px solid var(--border-warm); border-radius:8px; padding:0.7rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem; margin-bottom:0.5rem;">
+            <span class="small-label" style="color:var(--amber-primary); font-weight:700;">🧱 Estructura por Bloques (Agrega, quita y define su desarrollo):</span>
+            <button type="button" class="btn-primary-warm btn-xs" onclick="addStyleSectionBlock()">+ Agregar Bloque</button>
           </div>
+          <div id="style-blocks-list" style="display:flex; flex-direction:column; gap:0.45rem;"></div>
         </div>
+
 
         <div>
           <label class="small-label">Instrumentos de la plantilla (separados por coma):</label>
