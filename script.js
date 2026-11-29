@@ -1710,6 +1710,9 @@ function runFourBeatPrecount() {
 // ==========================================================================
 // MOTOR PROFESIONAL "TARAREO / SILBIDO A MELODÍA ÉTNICA" (PARTE 2: CONTROL)
 // ==========================================================================
+let humCapturedResultNotes = [];
+let humPreviewTimer = null;
+
 function stopHumToMidi() {
   if (!isHummingToMidi) return;
   isHummingToMidi = false;
@@ -1758,12 +1761,109 @@ function stopHumToMidi() {
       finalNotes = [...finalNotes, ...harmonyNotes];
     }
 
+    humCapturedResultNotes = JSON.parse(JSON.stringify(finalNotes));
     activeTrack.notes = [...humBaseNotesSnapshot, ...finalNotes];
     renderPianoRoll();
-    showToast(`🎶 Melodía capturada: ${finalNotes.length} notas en "${activeTrack.name}" (${state.scale})`);
+
+    // Mostrar barra de revisión (Escuchar / Subir como Pista / Eliminar)
+    const reviewBar = document.getElementById("hum-review-bar");
+    const reviewLabel = document.getElementById("hum-review-label");
+    if (reviewBar) reviewBar.classList.remove("hidden");
+    if (reviewLabel) reviewLabel.textContent = `🎶 Tarareo (${finalNotes.length} notas)`;
+
+    showToast(`🎶 Melodía capturada (${finalNotes.length} notas). Puedes escucharla, subirla como pista o eliminarla.`);
   } else {
     showToast("⏹ Grabación detenida. No se detectó melodía clara.");
   }
+}
+
+function stopPreviewHumTake() {
+  if (humPreviewTimer) {
+    clearInterval(humPreviewTimer);
+    humPreviewTimer = null;
+  }
+  const btn = document.getElementById("btn-hum-preview");
+  if (btn) btn.textContent = "▶ Escuchar";
+}
+
+function togglePreviewHumTake() {
+  if (humPreviewTimer) {
+    stopPreviewHumTake();
+    return;
+  }
+  if (!humCapturedResultNotes || humCapturedResultNotes.length === 0) {
+    return showToast("⚠ No hay ningún tarareo grabado para escuchar.");
+  }
+
+  initAudioEngine();
+  const activeTrack = state.tracks.find(t => t.id === state.activeTrackId) || state.tracks[0];
+  const inst = state.catalog.instrumentos.find(i => i.id === activeTrack?.instrumentId) || state.catalog.instrumentos[0];
+  const trackDest = createTrackFxChain(audioCtx, autoWahFilter, activeTrack?.fx);
+  const atVal = activeTrack?.fx?.autotune || 0;
+
+  const btn = document.getElementById("btn-hum-preview");
+  if (btn) btn.textContent = "⏹ Parar";
+
+  const minStep = Math.min(...humCapturedResultNotes.map(n => n.step));
+  const maxStep = Math.max(...humCapturedResultNotes.map(n => n.step + (n.len || 1)));
+  const stepSec = 60 / state.bpm / 4;
+  let cursor = minStep;
+
+  humPreviewTimer = setInterval(() => {
+    const notesNow = humCapturedResultNotes.filter(n => n.step === cursor);
+    notesNow.forEach(n => {
+      triggerInstrumentVoice(
+        audioCtx,
+        trackDest,
+        inst,
+        n.midi,
+        audioCtx.currentTime,
+        stepSec * (n.len || 1),
+        (activeTrack?.volume || 0.8) * (n.vel || 0.9),
+        activeTrack?.pan || 0,
+        atVal
+      );
+    });
+
+    cursor++;
+    if (cursor > maxStep) {
+      stopPreviewHumTake();
+    }
+  }, stepSec * 1000);
+}
+
+function promoteHumTakeToNewTrack() {
+  stopPreviewHumTake();
+  if (!humCapturedResultNotes || humCapturedResultNotes.length === 0) return;
+
+  // Restaurar la pista anterior tal como estaba antes del tarareo
+  const prevTrack = state.tracks.find(t => t.id === state.activeTrackId);
+  if (prevTrack) {
+    prevTrack.notes = [...humBaseNotesSnapshot];
+  }
+
+  // Crear una pista dedicada con el tarareo
+  const newTrack = addNewTrack(prevTrack?.instrumentId || 6);
+  newTrack.name = `🎤 Melodía Tarareada (${newTrack.name})`;
+  newTrack.notes = JSON.parse(JSON.stringify(humCapturedResultNotes));
+
+  humCapturedResultNotes = [];
+  document.getElementById("hum-review-bar")?.classList.add("hidden");
+  renderTracksTCP();
+  renderPianoRoll();
+  showToast(`🎚 Tarareo subido como nueva pista: "${newTrack.name}"`);
+}
+
+function discardHumTake() {
+  stopPreviewHumTake();
+  const activeTrack = state.tracks.find(t => t.id === state.activeTrackId);
+  if (activeTrack) {
+    activeTrack.notes = [...humBaseNotesSnapshot];
+  }
+  humCapturedResultNotes = [];
+  document.getElementById("hum-review-bar")?.classList.add("hidden");
+  renderPianoRoll();
+  showToast("🗑 Toma de tarareo eliminada");
 }
 
 async function toggleHumToMidi() {
