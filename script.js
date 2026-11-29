@@ -1525,7 +1525,8 @@ function playLiveNoteOffset(offset) {
   const midi = (state.baseOctave + 1) * 12 + offset;
   const inst = state.catalog.instrumentos.find(i => i.id === activeTrack.instrumentId) || state.catalog.instrumentos[0];
   const trackDest = createTrackFxChain(audioCtx, autoWahFilter, activeTrack.fx);
-triggerInstrumentVoice(audioCtx, trackDest, inst, midi, audioCtx.currentTime, 0.35, activeTrack.volume, activeTrack.pan, activeTrack.fx?.autotune || 0);
+  triggerInstrumentVoice(audioCtx, trackDest, inst, midi, audioCtx.currentTime, 0.35, activeTrack.volume, activeTrack.pan, activeTrack.fx?.autotune || 0);
+  broadcastJamLiveNote(inst.id, midi, activeTrack.volume, activeTrack.pan);
 
   if (state.isRecordingMidi && state.isPlaying) {
     activeTrack.notes.push({ midi, step: state.currentStep, len: 2 });
@@ -4411,3 +4412,88 @@ window.addEventListener("DOMContentLoaded", () => {
     }).catch(() => {});
   }
 });
+
+// ==========================================================================
+// MODO JAM EN VIVO MULTIJUGADOR (CLIENTE SOCKET.IO)
+// ==========================================================================
+let jamSocket = null;
+let currentJamRoom = null;
+
+function openJamRoomModal() {
+  document.getElementById("jam-room-modal")?.classList.remove("hidden");
+}
+
+function closeJamRoomModal() {
+  document.getElementById("jam-room-modal")?.classList.add("hidden");
+}
+
+function joinJamRoom() {
+  if (typeof io === "undefined") {
+    return showToast("⚠ Error: No se cargó Socket.io en index.html");
+  }
+  const codeInput = document.getElementById("jam-room-code");
+  const nameInput = document.getElementById("jam-user-name");
+  const roomId = (codeInput?.value || "").trim().toUpperCase();
+  const userName = (nameInput?.value || "Músico Invitado").trim();
+
+  if (!roomId) return showToast("Escribe un código de sala (ej: ANDES)");
+
+  if (!jamSocket) {
+    jamSocket = io(BACKEND_URL);
+
+    jamSocket.on("jam-users-update", ({ roomId: rId, users }) => {
+      const statusEl = document.getElementById("jam-room-status");
+      const listEl = document.getElementById("jam-users-list");
+      const navBtn = document.getElementById("btn-jam-room");
+      if (statusEl) statusEl.textContent = `🟢 Conectado a sala: ${rId} (${users.length} músico/s)`;
+      if (listEl) {
+        listEl.style.display = "block";
+        listEl.innerHTML = `<strong>En sala:</strong> ${users.join(" • ")}`;
+      }
+      if (navBtn) {
+        navBtn.textContent = `🟢 Jam: ${rId} (${users.length})`;
+        navBtn.classList.add("active-play");
+      }
+    });
+
+    // Escuchar notas tocadas en vivo por otros compañeros
+    jamSocket.on("jam-live-note", ({ instrumentId, midi, volume, pan, sender }) => {
+      initAudioEngine();
+      const inst = state.catalog.instrumentos.find(i => i.id === instrumentId) || state.catalog.instrumentos[0];
+      triggerInstrumentVoice(audioCtx, autoWahFilter, inst, midi, audioCtx.currentTime, 0.35, volume || 0.75, pan || 0, 0);
+      showToast(`🎶 ${sender} tocó una nota`);
+    });
+
+    // Recibir actualización de pistas/notas del compañero
+    jamSocket.on("jam-sync-tracks", ({ tracks }) => {
+      if (Array.isArray(tracks)) {
+        state.tracks = tracks;
+        renderTracksTCP();
+        renderPianoRoll();
+      }
+    });
+
+    // Recibir Play/Stop/BPM remoto
+    jamSocket.on("jam-transport", ({ action, bpm }) => {
+      if (bpm && bpm !== state.bpm) updateBpm(bpm);
+      if (action === "play" && !state.isPlaying) togglePlayPause(true);
+      if (action === "stop" && state.isPlaying) stopTransport(true);
+    });
+  }
+
+  currentJamRoom = roomId;
+  jamSocket.emit("join-jam-room", { roomId, userName });
+  showToast(`🌐 Entrando a la sala ${roomId}...`);
+}
+
+function broadcastJamLiveNote(instrumentId, midi, volume, pan) {
+  if (jamSocket && currentJamRoom) {
+    jamSocket.emit("jam-live-note", { instrumentId, midi, volume, pan });
+  }
+}
+
+function broadcastJamTracks() {
+  if (jamSocket && currentJamRoom) {
+    jamSocket.emit("jam-sync-tracks", { tracks: state.tracks });
+  }
+}
