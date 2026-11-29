@@ -615,18 +615,62 @@
     </div>
   </div>
 
-    <!-- MODAL: CREAR NUEVO ESTILO MUSICAL (DESDE INICIO / TINY DESK) -->
+  <!-- MODAL: CREAR NUEVO ESTILO MUSICAL CON RITMOS DEL MUNDO, BLOQUES Y PREVIEW -->
   <div id="new-style-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeNewStyleModal()">
-    <div class="modal-box" style="max-width: 540px;">
+    <div class="modal-box" style="max-width: 680px; max-height: 92vh; overflow-y: auto;">
       <div class="modal-header">
-        <h3>🎼 Crear Nuevo Estilo Musical</h3>
+        <h3>🎼 Compositor de Estilos &amp; Ritmos del Mundo</h3>
         <button class="btn-icon" onclick="closeNewStyleModal()">✕</button>
       </div>
-      <p class="muted-text" style="margin-bottom: 0.9rem;">
-        Define el nombre, BPM, escala, compás e instrumentos base. Se agregará al instante a las plantillas de Inicio y al Estudio DAW.
-      </p>
+
+      <!-- 1. ENCICLOPEDIA DE RITMOS TRADICIONALES -->
+      <div style="background: var(--bg-deep); border: 1px solid var(--amber-primary); border-radius: 8px; padding: 0.75rem; margin-bottom: 0.75rem;">
+        <label class="small-label" style="color:var(--amber-primary); font-weight:700; display:block; margin-bottom:0.35rem;">🌍 Selecciona un Ritmo Tradicional (Auto-configura compás, BPM, escala e instrumentos):</label>
+        <select id="world-rhythm-preset" class="warm-select full-width" onchange="applyWorldRhythmPreset(this.value)">
+          <option value="">-- Elegir Ritmo Tradicional o Escribir Libremente --</option>
+          <optgroup label="🏔 Andes (Chile, Perú, Bolivia, Ecuador)">
+            <option value="sanjuanito">San Juanito (2/4 • 108 BPM • Pentatónica Menor • Quena, Charango, Bombo)</option>
+            <option value="huayno">Huayno Tradicional (2/4 • 96 BPM • Pentatónica Menor • Zampoña, Charango, Bombo)</option>
+            <option value="tinku">Tinku Ritual (4/4 • 122 BPM • Pentatónica Menor • Zampoña, Charango, Bombo)</option>
+            <option value="morenada">Morenada Pesada (4/4 • 84 BPM • Dórica • Zampoña, Bombo Legüero, Contrabajo)</option>
+            <option value="saya">Saya / Caporal Afro-Andino (4/4 • 118 BPM • Mixolidia • Quena, Charango, Bongó)</option>
+            <option value="trote">Trote / Cacharpaya (4/4 • 126 BPM • Pentatónica Mayor • Zampoña, Charango, Bombo)</option>
+            <option value="cueca">Cueca / Landó (6/8 • 112 BPM • Mixolidia • Cuatro, Charango, Cajón)</option>
+          </optgroup>
+          <optgroup label="🌿 Mapuche &amp; Sur de Chile">
+            <option value="purrun">Ngillatún / Purrún (6/8 • 94 BPM • Pentatónica Menor • Kultrún, Trutruka, Pifilka)</option>
+            <option value="loncomeo">Loncomeo / Choique Purrún (6/8 • 116 BPM • Frigia • Kultrún, Trompe, Metawe)</option>
+          </optgroup>
+          <optgroup label="🌍 África (Mandinga, Nigeria, Gnawa)">
+            <option value="kuku">Kuku / Djole Mandinga (4/4 • 124 BPM • Pentatónica Mayor • Djembe, Balafón, Kora)</option>
+            <option value="afrobeat">Afrobeat Orgánico (4/4 • 114 BPM • Mixolidia • Udú, Kora, Kalimba, Contrabajo)</option>
+            <option value="gnawa">Trance Gnawa (6/8 • 104 BPM • Frigia • Berimbau, Djembe, Udú)</option>
+          </optgroup>
+          <optgroup label="🕌 India &amp; Medio Oriente">
+            <option value="teental">Teental Indostaní 16 Matras (4/4 • 110 BPM • Raga Bhairav • Sitar, Tabla)</option>
+            <option value="baladi">Baladi / Maqsum Árabe (4/4 • 102 BPM • Maqam Hijaz • Oud, Duduk, Tabla)</option>
+          </optgroup>
+          <optgroup label="🍀 Europa Celta &amp; Asia Oriental">
+            <option value="jig">Jig Celta (6/8 • 122 BPM • Mixolidia • Gaita Gallega, Hang Drum, Bombo)</option>
+            <option value="matsuri">Matsuri Ceremonial (4/4 • 126 BPM • Pelog • Koto, Shakuhachi, Erhu)</option>
+          </optgroup>
+        </select>
+        <div id="world-rhythm-desc" class="small-label" style="margin-top:0.4rem; color:var(--text-muted);">
+          Al elegir un ritmo verás su estructura rítmica, acentos e instrumentos típicos.
+        </div>
+      </div>
+
+      <!-- 2. ASISTENTE DE DESCRIPCIÓN ESCRITA -->
+      <div style="background: var(--bg-deep); border: 1px solid var(--border-warm); border-radius: 8px; padding: 0.7rem; margin-bottom: 0.75rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.35rem;">
+          <label class="small-label" style="color:var(--amber-primary); font-weight:700;">🪄 Asistente Escrito (Opcional: describe tiempos, instrumentos o atmósfera):</label>
+          <button type="button" class="btn-primary-warm btn-xs" onclick="interpretStyleDescription()">✨ Interpretar Texto</button>
+        </div>
+        <textarea id="style-assistant-prompt" class="warm-textarea" rows="2" placeholder="Ej: San Juanito lento a 98 BPM. El Bombo marca el pulso grave, el Charango hace arpegios rápidos y la Quena lleva la melodía en Intro y Cuerpo..."></textarea>
+      </div>
+      <!-- 3. PARÁMETROS GENERALES Y BLOQUES (INTRO / CUERPO / FIN) -->
       <div class="form-stack">
-        <input type="text" id="new-style-name" class="warm-input" placeholder="Nombre del estilo (ej: Cueca Cósmica Elqui, Dub Mapuche)" />
+        <input type="text" id="new-style-name" class="warm-input" placeholder="Nombre del estilo (ej: San Juanito del Elqui, Purrún Cósmico)" />
         <div class="form-row-2">
           <div>
             <label class="small-label">BPM Base:</label>
@@ -635,8 +679,8 @@
           <div>
             <label class="small-label">Compás:</label>
             <select id="new-style-compas" class="warm-select full-width">
-              <option value="4/4" selected>4/4 (Binario)</option>
-              <option value="6/8">6/8 (Cueca / Landó / Ternario)</option>
+              <option value="4/4" selected>4/4 (Binario / Huayno / San Juanito)</option>
+              <option value="6/8">6/8 (Cueca / Purrún / Jig)</option>
               <option value="3/4">3/4 (Vals / Folclore)</option>
               <option value="7/8">7/8 (Oriental / Asimétrico)</option>
             </select>
@@ -656,12 +700,43 @@
             <option value="Cromática">Cromática (12 notas)</option>
           </select>
         </div>
+
+        <!-- ESTRUCTURA EN BLOQUES: INTRO / CUERPO / FIN -->
+        <div style="background:var(--bg-deep); border:1px solid var(--border-warm); border-radius:8px; padding:0.65rem;">
+          <div class="small-label" style="color:var(--amber-primary); font-weight:700; margin-bottom:0.4rem;">🧱 Estructura por Bloques (Intro • Cuerpo • Fin):</div>
+          <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:0.45rem; font-size:0.75rem;">
+            <label style="background:var(--bg-card); padding:0.45rem; border-radius:6px; border:1px solid var(--border-warm);">
+              <input type="checkbox" id="block-intro-on" checked /> <strong>1. Intro (1 comp.)</strong>
+              <div class="muted-text" style="font-size:0.7rem;">Entrada suave / Drone / Melodía</div>
+            </label>
+            <label style="background:var(--bg-card); padding:0.45rem; border-radius:6px; border:1px solid var(--amber-primary);">
+              <input type="checkbox" id="block-body-on" checked disabled /> <strong>2. Cuerpo (2 comp.)</strong>
+              <div class="muted-text" style="font-size:0.7rem;">Ritmo completo y energía</div>
+            </label>
+            <label style="background:var(--bg-card); padding:0.45rem; border-radius:6px; border:1px solid var(--border-warm);">
+              <input type="checkbox" id="block-outro-on" checked /> <strong>3. Fin (1 comp.)</strong>
+              <div class="muted-text" style="font-size:0.7rem;">Cierre / Cadencia final</div>
+            </label>
+          </div>
+        </div>
+
         <div>
           <label class="small-label">Instrumentos de la plantilla (separados por coma):</label>
-          <input type="text" id="new-style-tracks" class="warm-input full-width" placeholder="Ej: Quena, Charango, Bombo Legüero, Contrabajo Pizzicato" />
+          <input type="text" id="new-style-tracks" class="warm-input full-width" oninput="syncStyleTrackRolesUI()" placeholder="Ej: Quena, Charango, Bombo Legüero, Contrabajo Pizzicato" />
         </div>
-        <button class="btn-primary-warm" onclick="createNewMusicalStyle()">+ Guardar Estilo y Cargar en Estudio</button>
+
+        <!-- 4. ROLES RÍTMICOS POR INSTRUMENTO -->
+        <div id="style-track-roles-container" style="display:flex; flex-direction:column; gap:0.4rem; background:var(--bg-deep); padding:0.65rem; border-radius:8px; border:1px solid var(--border-warm);">
+          <span class="small-label">🎛 Tiempo y ritmo de cada instrumento aparecerá aquí al seleccionarlos.</span>
+        </div>
+
+        <!-- 5. BOTONES PREVIEW Y GUARDAR -->
+        <div style="display:flex; gap:0.6rem; flex-wrap:wrap; margin-top:0.3rem;">
+          <button type="button" id="btn-preview-new-style" class="btn-secondary-warm" style="flex:1; border-color:var(--sage-green); color:var(--sage-green);" onclick="togglePreviewNewStyle()">🔊 Preview en Vivo (Intro→Cuerpo→Fin)</button>
+        </div>
       </div>
+    </div>
+  </div>
     </div>
   </div>
 

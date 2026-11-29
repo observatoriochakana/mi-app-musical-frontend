@@ -2899,51 +2899,185 @@ async function uploadSampleToServer() {
   fb.textContent = data.mensaje ? `✅ ${data.mensaje}` : data.error;
 }
 
+let stylePreviewTimer = null;
+let stylePreviewStep = 0;
+
 function openNewStyleModal() {
+  stopStylePreview();
   document.getElementById("new-style-modal").classList.remove("hidden");
+  syncStyleTrackRolesUI();
 }
 
 function closeNewStyleModal() {
+  stopStylePreview();
   document.getElementById("new-style-modal").classList.add("hidden");
 }
 
+function applyWorldRhythmPreset(key) {
+  const r = WORLD_RHYTHMS_DB[key];
+  const descEl = document.getElementById("world-rhythm-desc");
+  if (!r) return;
+  document.getElementById("new-style-name").value = r.nombre;
+  document.getElementById("new-style-bpm").value = r.bpm;
+  document.getElementById("new-style-compas").value = r.compas;
+  document.getElementById("new-style-scale").value = r.scale;
+  document.getElementById("new-style-tracks").value = r.tracks.join(", ");
+  if (descEl) descEl.textContent = `📖 ${r.desc}`;
+  syncStyleTrackRolesUI(r.roles);
+}
+
+function interpretStyleDescription() {
+  const rawText = (document.getElementById("style-assistant-prompt")?.value || "").trim();
+  if (!rawText) return showToast("⚠ Escribe primero tu idea musical");
+  const text = rawText.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  // Si menciona un ritmo conocido del mundo, cargar su base primero
+  for (const [key, r] of Object.entries(WORLD_RHYTHMS_DB)) {
+    if (text.includes(key) || text.includes(r.nombre.split(" ")[0].toLowerCase())) {
+      document.getElementById("world-rhythm-preset").value = key;
+      applyWorldRhythmPreset(key);
+      break;
+    }
+  }
+
+  const bpmMatch = text.match(/(\d{2,3})\s*bpm/);
+  if (bpmMatch) document.getElementById("new-style-bpm").value = Math.max(40, Math.min(240, Number(bpmMatch[1])));
+  if (text.includes("6/8")) document.getElementById("new-style-compas").value = "6/8";
+  else if (text.includes("3/4")) document.getElementById("new-style-compas").value = "3/4";
+  else if (text.includes("7/8")) document.getElementById("new-style-compas").value = "7/8";
+
+  const foundInsts = [];
+  const detectedRoles = {};
+  state.catalog.instrumentos.forEach(inst => {
+    const baseName = inst.nombre.split("(").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    if (baseName.length >= 3 && text.includes(baseName)) {
+      foundInsts.push(inst.nombre);
+      const idx = text.indexOf(baseName);
+      const snippet = text.slice(Math.max(0, idx - 20), Math.min(text.length, idx + 60));
+      if (snippet.includes("drone") || snippet.includes("largo") || snippet.includes("continuo")) detectedRoles[inst.nombre] = "drone";
+      else if (snippet.includes("arpegio") || snippet.includes("rapido")) detectedRoles[inst.nombre] = "arpeggio";
+      else if (snippet.includes("sincopa") || snippet.includes("contratiempo")) detectedRoles[inst.nombre] = "syncopated";
+      else if (snippet.includes("melodia") || snippet.includes("lenta")) detectedRoles[inst.nombre] = "melody";
+      else detectedRoles[inst.nombre] = "pulse";
+    }
+  });
+
+  if (foundInsts.length > 0) {
+    document.getElementById("new-style-tracks").value = foundInsts.join(", ");
+    syncStyleTrackRolesUI(detectedRoles);
+  }
+  showToast("✨ Idea interpretada. ¡Pulsa Preview en Vivo para escuchar!");
+}
+
+function syncStyleTrackRolesUI(presetRoles = {}) {
+  const container = document.getElementById("style-track-roles-container");
+  if (!container) return;
+  const names = (document.getElementById("new-style-tracks")?.value || "").split(",").map(s => s.trim()).filter(Boolean);
+  if (names.length === 0) {
+    container.innerHTML = `<span class="small-label">🎛 Tiempo y ritmo de cada instrumento aparecerá aquí al seleccionarlos.</span>`;
+    return;
+  }
+  const prevValues = {};
+  container.querySelectorAll("select[data-inst-role]").forEach(sel => { prevValues[sel.dataset.instRole] = sel.value; });
+
+  container.innerHTML = `<div class="small-label" style="color:var(--amber-primary); font-weight:600;">🎛 Rol Rítmico de cada Instrumento:</div>` +
+    names.map((name, idx) => {
+      const role = presetRoles[name] || prevValues[name] || (idx === 0 ? "melody" : idx === 1 ? "arpeggio" : "pulse");
+      return `<div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+        <span style="font-size:0.8rem; font-weight:600;">${idx + 1}. ${name}</span>
+        <select class="warm-select" data-inst-role="${name}" style="padding:0.2rem 0.45rem; font-size:0.76rem;">
+          <option value="pulse" ${role === "pulse" ? "selected" : ""}>🥁 Pulso Base / Tierra</option>
+          <option value="syncopated" ${role === "syncopated" ? "selected" : ""}>⚡ Síncopa / Contratiempo</option>
+          <option value="arpeggio" ${role === "arpeggio" ? "selected" : ""}>🎸 Arpegio / Rítmica Rápida</option>
+          <option value="melody" ${role === "melody" ? "selected" : ""}>🎶 Melodía Expresiva</option>
+          <option value="drone" ${role === "drone" ? "selected" : ""}>🌬 Drone / Bordón Largo</option>
+        </select>
+      </div>`;
+    }).join("");
+}
+
+function stopStylePreview() {
+  if (stylePreviewTimer) { clearInterval(stylePreviewTimer); stylePreviewTimer = null; }
+  const btn = document.getElementById("btn-preview-new-style");
+  if (btn) btn.textContent = "🔊 Preview en Vivo (Intro→Cuerpo→Fin)";
+}
+
+function togglePreviewNewStyle() {
+  if (stylePreviewTimer) { stopStylePreview(); return; }
+  initAudioEngine();
+  const bpm = Math.max(40, Math.min(240, Number(document.getElementById("new-style-bpm")?.value) || 105));
+  const compas = document.getElementById("new-style-compas")?.value || "4/4";
+  const scaleObj = SCALES_MAP[document.getElementById("new-style-scale")?.value] || SCALES_MAP["Pentatónica Menor"];
+  const intervals = Array.from(scaleObj.intervals);
+  const roleSelects = Array.from(document.querySelectorAll("#style-track-roles-container select[data-inst-role]"));
+  if (roleSelects.length === 0) return showToast("⚠ Agrega al menos un instrumento");
+
+  const useIntro = document.getElementById("block-intro-on")?.checked;
+  const useOutro = document.getElementById("block-outro-on")?.checked;
+  const previewTracks = roleSelects.map(sel => {
+    const found = state.catalog.instrumentos.find(i => i.nombre.toLowerCase().includes(sel.dataset.instRole.toLowerCase())) || state.catalog.instrumentos[0];
+    return { inst: found, role: sel.value, rootMidi: noteNameToMidi(found?.nota_raiz || "C3") };
+  });
+
+  const btn = document.getElementById("btn-preview-new-style");
+  stylePreviewStep = 0;
+  const stepSec = 60 / bpm / 4;
+  const isTernary = compas === "6/8" || compas === "3/4";
+
+  stylePreviewTimer = setInterval(() => {
+    const bar = Math.floor(stylePreviewStep / 16); // 0=Intro, 1-2=Cuerpo, 3=Fin
+    const blockName = (bar === 0 && useIntro) ? "INTRO" : (bar === 3 && useOutro) ? "FIN" : "CUERPO";
+    if (btn) btn.textContent = `⏹ [${blockName}] Detener Preview`;
+
+    previewTracks.forEach((pt, idx) => {
+      // En INTRO solo entran melodía/drone; en FIN baja la densidad de arpegios
+      if (blockName === "INTRO" && (pt.role === "syncopated" || pt.role === "arpeggio")) return;
+      if (blockName === "FIN" && pt.role === "arpeggio" && stylePreviewStep >= 56) return;
+
+      let play = false, midi = pt.rootMidi, dur = stepSec * 1.5;
+      if (pt.role === "pulse") play = isTernary ? (stylePreviewStep % 3 === 0) : (stylePreviewStep % 4 === 0);
+      else if (pt.role === "syncopated") { play = isTernary ? (stylePreviewStep % 6 === 2 || stylePreviewStep % 6 === 5) : (stylePreviewStep % 4 === 2); midi += (intervals[2 % intervals.length] || 5); }
+      else if (pt.role === "arpeggio") { play = (stylePreviewStep % 2 === 0); midi += (intervals[(stylePreviewStep / 2 + idx) % intervals.length] || 0); dur = stepSec; }
+      else if (pt.role === "melody") { play = (stylePreviewStep % 4 === 0 && Math.random() > 0.25); midi += (intervals[Math.floor(Math.random() * intervals.length)] || 0) + 12; dur = stepSec * 3; }
+      else if (pt.role === "drone") { play = (stylePreviewStep % 16 === 0); dur = stepSec * 15; }
+
+      if (play) triggerInstrumentVoice(audioCtx, autoWahFilter, pt.inst, midi, audioCtx.currentTime, dur, blockName === "INTRO" ? 0.55 : 0.75, (idx % 2 === 0 ? -0.2 : 0.2), 0);
+    });
+    stylePreviewStep = (stylePreviewStep + 1) % 64;
+  }, stepSec * 1000);
+}
+
 async function createNewMusicalStyle() {
+  stopStylePreview();
   const nombre = document.getElementById("new-style-name").value.trim();
   if (!nombre) return showToast("⚠ Escribe un nombre para el nuevo estilo");
 
   const bpm_base = Math.max(40, Math.min(240, Number(document.getElementById("new-style-bpm").value) || 105));
   const compas = document.getElementById("new-style-compas")?.value || "4/4";
   const escala_cuantizacion = document.getElementById("new-style-scale").value;
-  const rawTracks = document.getElementById("new-style-tracks").value
-    .split(",")
-    .map(s => s.trim())
-    .filter(Boolean);
+  const rawTracks = document.getElementById("new-style-tracks").value.split(",").map(s => s.trim()).filter(Boolean);
+  const trackRoles = {};
+  document.querySelectorAll("#style-track-roles-container select[data-inst-role]").forEach(sel => { trackRoles[sel.dataset.instRole] = sel.value; });
 
   const newStyleObj = {
-    id: Date.now(),
-    nombre,
-    bpm_base,
-    escala_cuantizacion,
-    compas,
+    id: Date.now(), nombre, bpm_base, escala_cuantizacion, compas,
     swing_porcentaje: compas === "6/8" ? 14 : 10,
-    fx_sugeridos: { autowah: false, flanger: false, delay: "1/8", reverb: "Sala" },
-    plantilla_pistas: rawTracks.length > 0 ? rawTracks : ["Quena", "Charango", "Kultrún"]
+    fx_sugeridos: { autowah: false, flanger: false, delay: "off", reverb: "Sala" },
+    plantilla_pistas: rawTracks.length > 0 ? rawTracks : ["Quena", "Charango", "Kultrún"],
+    roles_pistas: trackRoles,
+    bloques: {
+      intro: document.getElementById("block-intro-on")?.checked ?? true,
+      cuerpo: true,
+      fin: document.getElementById("block-outro-on")?.checked ?? true
+    }
   };
 
-  // Guardar inmediatamente en catálogo local y respaldar
   state.catalog.estilos_musicales.push(newStyleObj);
   saveCatalogToLocalBackup();
   renderStylesSelectors();
   closeNewStyleModal();
-
-  // Sincronizar también en la nube (Render) en segundo plano
-  fetch(`${BACKEND_URL}/api/estilos`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(newStyleObj)
-  }).catch(() => {});
-
-  showToast(`🎼 Estilo "${nombre}" creado y añadido`);
+  fetch(`${BACKEND_URL}/api/estilos`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(newStyleObj) }).catch(() => {});
+  showToast(`🎼 Estilo "${nombre}" creado (Intro • Cuerpo • Fin)`);
   loadStyleAndOpenStudio(newStyleObj.id);
 }
 
