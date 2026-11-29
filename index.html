@@ -262,6 +262,8 @@
                         <div style="display:flex; gap:0.4rem;">
               <button class="btn-primary-warm btn-xs" onclick="generateGrooveForCurrentTracks(true)" title="Generar nueva variación rítmica y melódica">🎲 Nuevo Groove</button>
               <button id="btn-hum-to-midi" class="btn-primary-warm btn-xs" onclick="toggleHumToMidi()" title="Tararea o silba una melodía para convertirla en notas MIDI cuantizadas a la escala activa">🎤 Tararear → MIDI</button>
+              <button id="btn-ghost-notes" class="btn-secondary-warm btn-xs" onclick="toggleGhostNotes()" title="Ver notas de otras pistas en gris detrás de la pista activa">👻 Fantasma: ON</button>
+              <button class="btn-secondary-warm btn-xs" onclick="humanizeActiveTrack()" title="Aplicar micro-variación orgánica de tiempo y dinámica">🌿 Humanizar</button>
               <button class="btn-danger btn-xs" onclick="clearActiveTrackNotes()">🗑 Limpiar Pista</button>
             </div>
                       <!-- PANEL DE OPCIONES TARAREO / SILBIDO -> MIDI -->
@@ -393,7 +395,7 @@
         <!-- MÓDULO 5: ECO ESPACIAL MASTER -->
         <div class="fx-module">
           <div class="fx-header">
-            <span>🏔 Eco Espacial Master</span>
+            <span>🏔 Eco Espacial</span>
             <span id="fx-echo-val">0%</span>
           </div>
           <input type="range" id="fx-echo-mix" min="0" max="85" value="0" oninput="updateMasterFX()" />
@@ -426,9 +428,7 @@
             <span id="master-vol-val">90%</span>
           </div>
           <input type="range" id="master-volume" min="0" max="100" value="90" oninput="updateMasterFX()" />
-          <div class="vu-meter-bg">
-            <div id="master-vu-bar" class="vu-meter-fill"></div>
-          </div>
+       <canvas id="master-spectrum-canvas" width="240" height="54" style="width:100%; height:54px; background:#0d0b0a; border:1px solid var(--border-warm); border-radius:6px; display:block;"></canvas>
         </div>
       </aside>
 

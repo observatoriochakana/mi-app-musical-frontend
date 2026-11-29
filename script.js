@@ -194,6 +194,7 @@ let state = {
   timeSignature: "4/4",
   tracks: [],
   activeTrackId: null,
+   showGhostNotes: true,
   micClips: [],
   importedAudioTracks: [],
   activeVideoCam: 0,
@@ -480,22 +481,41 @@ function updateMasterFX() {
 }
 
 function startVuMeterLoop() {
-const dataArray = new Uint8Array(masterAnalyser.frequencyBinCount);
-const vuBar = document.getElementById("master-vu-bar");
-function tick() {
-if (masterAnalyser && vuBar) {
-masterAnalyser.getByteTimeDomainData(dataArray);
-let peak = 0;
-for (let i = 0; i < dataArray.length; i++) {
-const val = Math.abs(dataArray[i] - 128) / 128;
-if (val > peak) peak = val;
+  const dataArray = new Uint8Array(masterAnalyser.frequencyBinCount);
+  const canvas = document.getElementById("master-spectrum-canvas");
+  const ctx2d = canvas ? canvas.getContext("2d") : null;
+
+  function tick() {
+    if (masterAnalyser && ctx2d && canvas) {
+      masterAnalyser.getByteFrequencyData(dataArray);
+      const w = canvas.width;
+      const h = canvas.height;
+      ctx2d.fillStyle = "#0d0b0a";
+      ctx2d.fillRect(0, 0, w, h);
+
+      const bars = 32;
+      const step = Math.floor((dataArray.length * 0.75) / bars);
+      const barW = (w / bars) - 2;
+
+      for (let i = 0; i < bars; i++) {
+        let sum = 0;
+        for (let j = 0; j < step; j++) sum += dataArray[i * step + j];
+        const avg = sum / step;
+        const barH = Math.max(2, (avg / 255) * (h - 6));
+
+        // Degradado orgánico: Verde salvia en graves, Ámbar en medios, Terracota en picos
+        if (avg > 210) ctx2d.fillStyle = "#d94e4e";
+        else if (i < 8) ctx2d.fillStyle = "#589a70";
+        else ctx2d.fillStyle = "#e88d38";
+
+        ctx2d.fillRect(i * (barW + 2) + 1, h - barH - 2, barW, barH);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
 }
-      vuBar.style.width = `${Math.min(100, Math.round(peak * 180))}%`;
-}
-requestAnimationFrame(tick);
-}
-tick();
-}
+
 
 // 6. CONVERSIÓN MIDI A FRECUENCIA CON MICROTONALIDAD Y AFINACIÓN LA4
 function midiToFreq(midiNote) {
@@ -895,7 +915,7 @@ function startSequencerLoop() {
         const trackDest = createTrackFxChain(audioCtx, autoWahFilter, track.fx);
       notesAtStep.forEach(n => {
         const inst = state.catalog.instrumentos.find(i => i.id === track.instrumentId) || state.catalog.instrumentos[0];
-triggerInstrumentVoice(audioCtx, trackDest, inst, n.midi, audioCtx.currentTime, stepSec * (n.len || 1), track.volume, track.pan, track.fx?.autotune || 0);
+triggerInstrumentVoice(audioCtx, trackDest, inst, n.midi, audioCtx.currentTime, stepSec * (n.len || 1), track.volume * (n.vel || 1), track.pan, track.fx?.autotune || 0);
       });
     });
 
@@ -1204,6 +1224,34 @@ function clearActiveTrackNotes() {
   if (t) { t.notes = []; renderPianoRoll(); showToast("🗑 Notas limpiadas"); }
 }
 
+function toggleGhostNotes() {
+  state.showGhostNotes = !state.showGhostNotes;
+  const btn = document.getElementById("btn-ghost-notes");
+  if (btn) {
+    btn.textContent = `👻 Fantasma: ${state.showGhostNotes ? "ON" : "OFF"}`;
+    btn.classList.toggle("active-loop", state.showGhostNotes);
+  }
+  renderPianoRoll();
+}
+
+function humanizeActiveTrack() {
+  const t = state.tracks.find(tr => tr.id === state.activeTrackId);
+  if (!t || t.notes.length === 0) {
+    return showToast("⚠ No hay notas en la pista activa para humanizar");
+  }
+
+  t.notes.forEach(n => {
+    // Variación orgánica de dinámica/velocidad (0.65 a 1.15) y leve ajuste de duración
+    n.vel = Number((0.68 + Math.random() * 0.44).toFixed(2));
+    if (n.len && n.len >= 2 && Math.random() > 0.6) {
+      n.len = Math.max(1, n.len + (Math.random() > 0.5 ? 1 : -1));
+    }
+  });
+
+  renderPianoRoll();
+  showToast(`🌿 Humanización orgánica aplicada a "${t.name}" (${t.notes.length} notas)`);
+}
+
 function changeOctave(delta) {
   state.baseOctave = Math.max(1, Math.min(6, state.baseOctave + delta));
   document.getElementById("octave-label").textContent = `Octava Base: C${state.baseOctave}`;
@@ -1275,6 +1323,26 @@ renderPianoRoll();
 });
 layer.add(cell);
 }
+
+    // Notas Fantasma (Ghost Notes) de las demás pistas en gris translúcido
+    if (state.showGhostNotes) {
+      state.tracks.forEach(otherTrack => {
+        if (otherTrack.id === state.activeTrackId || otherTrack.muted) return;
+        otherTrack.notes.filter(n => n.midi === midi).forEach(ghostObj => {
+          const gx = leftMargin + ghostObj.step * cellW;
+          const gw = (ghostObj.len || 1) * cellW;
+          const gRect = new Konva.Rect({
+            x: gx + 1, y: y + 4, width: gw - 2, height: cellH - 8,
+            fill: "rgba(184, 171, 160, 0.22)",
+            stroke: "rgba(184, 171, 160, 0.35)",
+            strokeWidth: 1,
+            cornerRadius: 3
+          });
+          layer.add(gRect);
+        });
+      });
+    }
+
 // Notas dibujadas en esta fila
 if (activeTrack) {
 activeTrack.notes.filter(n => n.midi === midi).forEach((noteObj, idx) => {
