@@ -492,11 +492,58 @@
       </div>
 
       <!-- Edición de nombre y eliminación de instrumento -->
-      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center; margin-bottom:0.8rem; background:var(--bg-deep); padding:0.65rem; border-radius:8px; border:1px solid var(--border-warm);">
-        <label class="small-label" style="width:100%;">Nombre del Instrumento:</label>
-        <input type="text" id="edit-sampler-inst-name" class="warm-input" style="flex:1; min-width:180px;" placeholder="Nombre del instrumento" />
-        <button class="btn-danger btn-xs" onclick="deleteCurrentSamplerInstrument()" title="Eliminar este instrumento del catálogo">🗑 Eliminar Instrumento</button>
+      <div class="form-stack" style="margin-bottom:0.85rem; background:var(--bg-deep); padding:0.75rem; border-radius:8px; border:1px solid var(--border-warm);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; flex-wrap:wrap;">
+          <label class="small-label" style="color:var(--amber-primary); font-weight:700;">✏️ Editar Información del Instrumento:</label>
+          <button type="button" class="btn-danger btn-xs" onclick="deleteCurrentSamplerInstrument()" title="Eliminar este instrumento del catálogo">🗑 Eliminar Instrumento</button>
+        </div>
+
+        <input type="text" id="edit-sampler-inst-name" class="warm-input" placeholder="Nombre del instrumento" />
+
+        <div class="form-row-2">
+          <div>
+            <label class="small-label">Categoría:</label>
+            <select id="edit-sampler-inst-cat" class="warm-select full-width">
+              <option value="Aborígenes">Aborígenes</option>
+              <option value="Étnicos">Étnicos</option>
+              <option value="Tradicionales">Tradicionales</option>
+            </select>
+          </div>
+          <div>
+            <label class="small-label">Timbre Base (Síntesis):</label>
+            <select id="edit-sampler-inst-timbre" class="warm-select full-width">
+              <option value="flute_breath">Viento / Flauta</option>
+              <option value="pluck_warm">Cuerda Pulsada Cálida</option>
+              <option value="pluck_bright">Cuerda Pulsada Brillante</option>
+              <option value="drum_deep">Percusión Grave</option>
+              <option value="drum_slap">Percusión Aguda</option>
+              <option value="kalimba_bell">Metálico / Armónico</option>
+              <option value="horn_drone">Drone / Trompa</option>
+              <option value="bowed_warm">Cuerda Frotada (Erhu)</option>
+              <option value="sitar_buzz">Sitar / Resonancia Armónica</option>
+              <option value="udu_pot">Vasija / Cántaro Acuático</option>
+              <option value="bass_upright">Bajo Acústico</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-row-2">
+          <div>
+            <label class="small-label">Origen Cultural / Región:</label>
+            <input type="text" id="edit-sampler-inst-origin" class="warm-input full-width" placeholder="Ej: Mapuche / Valle del Elqui / Andino" />
+          </div>
+          <div>
+            <label class="small-label">Nota Raíz:</label>
+            <input type="text" id="edit-sampler-inst-root" class="warm-input full-width" placeholder="Ej: C4, G2, D3" />
+          </div>
+        </div>
+
+        <div>
+          <label class="small-label">Descripción / Historia / Notas de ejecución:</label>
+          <textarea id="edit-sampler-inst-desc" class="warm-textarea" rows="2" placeholder="Describe el material, afinación, origen o forma de tocar..."></textarea>
+        </div>
       </div>
+
 
       <p class="muted-text" id="sampler-modal-subtitle">
         Graba en vivo o sube notas. El afinador detecta los Hz y la nota, y puedes corregir cada nota manualmente si lo deseas.

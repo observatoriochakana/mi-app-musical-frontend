@@ -2661,7 +2661,7 @@ if (countEl) countEl.textContent = state.catalog.instrumentos.length;
       </div>
       <div class="inst-actions" style="gap:0.35rem;">
         <button class="btn-secondary-warm btn-xs" onclick="auditionInstrument(${inst.id})" title="Escuchar nota raíz">🔊 Audicionar</button>
-        <button class="btn-secondary-warm btn-xs" onclick="openSamplerModal(${inst.id})" title="Subir audios reales y afinar notas">🎙 Samples</button>
+        <button class="btn-secondary-warm btn-xs" onclick="openSamplerModal(${inst.id})" title="Editar contenido, grabar en vivo o subir notas reales">✏️ Editar / 🎙 Notas</button>
         <button class="btn-primary-warm btn-xs" onclick="sendInstrumentToStudio(${inst.id})" title="Crear pista en el estudio">+ Al Estudio</button>
       </div>
     </article>`;
@@ -3450,8 +3450,13 @@ function openSamplerModal(instId) {
   currentSamplerInstrumentId = instId;
   const inst = state.catalog.instrumentos.find(i => i.id === instId);
   if (!inst) return;
-  document.getElementById("sampler-modal-title").textContent = `🎙 Samples & Afinador: ${inst.nombre}`;
-  document.getElementById("edit-sampler-inst-name").value = inst.nombre;
+  document.getElementById("sampler-modal-title").textContent = `✏️ Editar & 🎙 Notas: ${inst.nombre}`;
+  document.getElementById("edit-sampler-inst-name").value = inst.nombre || "";
+  document.getElementById("edit-sampler-inst-cat").value = inst.categoria || "Étnicos";
+  document.getElementById("edit-sampler-inst-timbre").value = inst.timbre || "pluck_warm";
+  document.getElementById("edit-sampler-inst-origin").value = inst.origen_cultural || "";
+  document.getElementById("edit-sampler-inst-root").value = inst.nota_raiz || "C4";
+  document.getElementById("edit-sampler-inst-desc").value = inst.descripcion_corta || "";
   document.getElementById("tuner-live-readout").textContent = `Instrumento: ${inst.nombre} • Nota raíz: ${inst.nota_raiz}`;
   document.getElementById("sampler-modal").classList.remove("hidden");
   renderSamplerNotesList();
@@ -3520,15 +3525,25 @@ async function saveSamplerAndInstrumentChanges() {
   if (!inst) return;
 
   const newName = document.getElementById("edit-sampler-inst-name").value.trim();
+  const newCat = document.getElementById("edit-sampler-inst-cat").value;
+  const newTimbre = document.getElementById("edit-sampler-inst-timbre").value;
+  const newOrigin = document.getElementById("edit-sampler-inst-origin").value.trim();
+  const newRoot = document.getElementById("edit-sampler-inst-root").value.trim().toUpperCase();
+  const newDesc = document.getElementById("edit-sampler-inst-desc").value.trim();
+
   if (newName) {
     inst.nombre = newName;
-    // Actualizar también las pistas abiertas en el estudio que usen este instrumento
     state.tracks.forEach(t => { if (t.instrumentId === inst.id) t.name = newName; });
   }
+  if (newCat) inst.categoria = newCat;
+  if (newTimbre) inst.timbre = newTimbre;
+  if (newOrigin) inst.origen_cultural = newOrigin;
+  if (newDesc) inst.descripcion_corta = newDesc;
 
   if (Array.isArray(inst.customSamples) && inst.customSamples.length > 0) {
     inst.nota_raiz = inst.customSamples[0].noteName;
-
+  } else if (newRoot) {
+    inst.nota_raiz = newRoot;
   }
 
   saveCatalogToLocalBackup();
@@ -3536,7 +3551,7 @@ async function saveSamplerAndInstrumentChanges() {
   renderTracksTCP();
   await pushInstrumentToCloud(inst);
   closeSamplerModal();
-  showToast(`💾 Cambios guardados y sincronizados: ${inst.nombre}`);
+  showToast(`💾 Instrumento actualizado y sincronizado: ${inst.nombre}`);
 }
 
 function deleteCurrentSamplerInstrument() {
