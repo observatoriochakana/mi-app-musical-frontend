@@ -219,7 +219,44 @@ let masterEchoDelay = null;
 let masterEchoFeedback = null;
 let masterEchoTone = null;
 let masterEchoGain = null;
+let masterTapeShaper = null;
+let masterShimmerConv = null;
+let masterShimmerFilter = null;
+let masterShimmerGain = null;
 let schedulerTimer = null;
+
+function makeTapeSaturationCurve(amount = 0) {
+  const nSamples = 44100;
+  const curve = new Float32Array(nSamples);
+  if (amount <= 0) {
+    for (let i = 0; i < nSamples; i++) curve[i] = (i * 2) / nSamples - 1;
+    return curve;
+  }
+  const k = amount * 2.5;
+  const deg = Math.PI / 180;
+  for (let i = 0; i < nSamples; i++) {
+    const x = (i * 2) / nSamples - 1;
+    curve[i] = ((3 + k) * x * 20 * deg) / (Math.PI + k * Math.abs(x));
+  }
+  return curve;
+}
+
+function buildShimmerImpulse(ctx, durationSec = 3.8) {
+  const rate = ctx.sampleRate;
+  const length = Math.floor(rate * durationSec);
+  const impulse = ctx.createBuffer(2, length, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      const t = i / rate;
+      const env = Math.pow(1 - i / length, 1.5) * Math.min(1, t * 4);
+      // Modulación armónica brillante que genera brillo de octava superior
+      const shimmerHarm = 0.65 + 0.35 * Math.sin(2 * Math.PI * (ch === 0 ? 523.25 : 659.25) * t);
+      data[i] = (Math.random() * 2 - 1) * env * shimmerHarm;
+    }
+  }
+  return impulse;
+}
 
 function initAudioEngine() {
   if (audioCtx) {
@@ -233,6 +270,11 @@ function initAudioEngine() {
   autoWahFilter = audioCtx.createBiquadFilter();
   autoWahFilter.type = "allpass";
   autoWahFilter.frequency.value = 1000;
+
+  // Tape Warmth Master (inicia lineal en 0)
+  masterTapeShaper = audioCtx.createWaveShaper();
+  masterTapeShaper.curve = makeTapeSaturationCurve(0);
+  masterTapeShaper.oversample = "2x";
 
   flangerDelay = audioCtx.createDelay(0.05);
   flangerDelay.delayTime.value = 0.005;
@@ -253,6 +295,15 @@ function initAudioEngine() {
   convolverNode.buffer = createImpulseResponse(1.6, 2.5);
   reverbGain = audioCtx.createGain();
   reverbGain.gain.value = 0;
+
+  // Shimmer Reverb Celestial +1 Oct (inicia en 0)
+  masterShimmerConv = audioCtx.createConvolver();
+  masterShimmerConv.buffer = buildShimmerImpulse(audioCtx, 3.8);
+  masterShimmerFilter = audioCtx.createBiquadFilter();
+  masterShimmerFilter.type = "highpass";
+  masterShimmerFilter.frequency.value = 650;
+  masterShimmerGain = audioCtx.createGain();
+  masterShimmerGain.gain.value = 0;
 
   // Delay (inicia en 0)
   delayNode = audioCtx.createDelay(2.0);
@@ -294,22 +345,29 @@ function initAudioEngine() {
   masterAnalyser = audioCtx.createAnalyser();
   masterAnalyser.fftSize = 256;
 
-  // Enrutamiento paralelo
-  autoWahFilter.connect(flangerDelay);
+  // Enrutamiento: AutoWah -> TapeShaper -> Paralelos (Dry, Flanger, Reverb, Shimmer, Delay, Eco) -> Limiter
+  autoWahFilter.connect(masterTapeShaper);
+
+  masterTapeShaper.connect(flangerDelay);
   flangerDelay.connect(flangerGain);
 
-  autoWahFilter.connect(masterLimiter);
+  masterTapeShaper.connect(masterLimiter);
   flangerGain.connect(masterLimiter);
 
-  autoWahFilter.connect(convolverNode);
+  masterTapeShaper.connect(convolverNode);
   convolverNode.connect(reverbGain);
   reverbGain.connect(masterLimiter);
 
-  autoWahFilter.connect(delayNode);
+  masterTapeShaper.connect(masterShimmerFilter);
+  masterShimmerFilter.connect(masterShimmerConv);
+  masterShimmerConv.connect(masterShimmerGain);
+  masterShimmerGain.connect(masterLimiter);
+
+  masterTapeShaper.connect(delayNode);
   delayNode.connect(delayGain);
   delayGain.connect(masterLimiter);
 
-  autoWahFilter.connect(masterEchoDelay);
+  masterTapeShaper.connect(masterEchoDelay);
   masterEchoTone.connect(masterEchoGain);
   masterEchoGain.connect(masterLimiter);
 
@@ -359,7 +417,6 @@ function updateMasterFX() {
     "DesiertoAtacama": [2.2, 2.6],
     "Catedral": [4.8, 1.3]
   };
-
   const [dur, dec] = spaceParams[revSpace] || [1.5, 2.5];
   convolverNode.buffer = createImpulseResponse(dur, dec);
 
@@ -377,14 +434,14 @@ function updateMasterFX() {
     delayGain.gain.setTargetAtTime(delMix / 100, audioCtx.currentTime, 0.02);
   }
 
-  // 3. Auto-Wah (controlado directo por deslizador)
+  // 3. Auto-Wah
   const wahQ = Number(document.getElementById("fx-autowah-q")?.value || 0);
   const wahLabel = document.getElementById("fx-autowah-val");
   if (wahLabel) wahLabel.textContent = `${Math.round((wahQ / 15) * 100)}%`;
   autoWahFilter.type = wahQ > 0 ? "bandpass" : "allpass";
   autoWahFilter.Q.value = Math.max(1, wahQ);
 
-  // 4. Flanger (controlado directo por deslizador)
+  // 4. Flanger
   const flangerDepth = Number(document.getElementById("fx-flanger-depth")?.value || 0);
   const flangerLabel = document.getElementById("fx-flanger-val");
   if (flangerLabel) flangerLabel.textContent = `${flangerDepth}%`;
@@ -399,7 +456,23 @@ function updateMasterFX() {
     masterEchoGain.gain.setTargetAtTime(echoMix / 100, audioCtx.currentTime, 0.02);
   }
 
-  // 6. Master Volume
+  // 6. Tape Warmth Master
+  const tapeDrive = Number(document.getElementById("fx-tape-drive")?.value || 0);
+  const tapeLabel = document.getElementById("fx-tape-val");
+  if (tapeLabel) tapeLabel.textContent = `${tapeDrive}%`;
+  if (masterTapeShaper) {
+    masterTapeShaper.curve = makeTapeSaturationCurve(tapeDrive / 10);
+  }
+
+  // 7. Shimmer Reverb Master
+  const shimmerMix = Number(document.getElementById("fx-shimmer-mix")?.value || 0);
+  const shimmerLabel = document.getElementById("fx-shimmer-val");
+  if (shimmerLabel) shimmerLabel.textContent = `${shimmerMix}%`;
+  if (masterShimmerGain) {
+    masterShimmerGain.gain.setTargetAtTime((shimmerMix / 100) * 0.85, audioCtx.currentTime, 0.02);
+  }
+
+  // 8. Master Volume
   const masterVol = Number(document.getElementById("master-volume")?.value || 90);
   const masterLabel = document.getElementById("master-vol-val");
   if (masterLabel) masterLabel.textContent = `${masterVol}%`;
@@ -407,21 +480,21 @@ function updateMasterFX() {
 }
 
 function startVuMeterLoop() {
-  const dataArray = new Uint8Array(masterAnalyser.frequencyBinCount);
-  const vuBar = document.getElementById("master-vu-bar");
-  function tick() {
-    if (masterAnalyser && vuBar) {
-      masterAnalyser.getByteTimeDomainData(dataArray);
-      let peak = 0;
-      for (let i = 0; i < dataArray.length; i++) {
-        const val = Math.abs(dataArray[i] - 128) / 128;
-        if (val > peak) peak = val;
-      }
+const dataArray = new Uint8Array(masterAnalyser.frequencyBinCount);
+const vuBar = document.getElementById("master-vu-bar");
+function tick() {
+if (masterAnalyser && vuBar) {
+masterAnalyser.getByteTimeDomainData(dataArray);
+let peak = 0;
+for (let i = 0; i < dataArray.length; i++) {
+const val = Math.abs(dataArray[i] - 128) / 128;
+if (val > peak) peak = val;
+}
       vuBar.style.width = `${Math.min(100, Math.round(peak * 180))}%`;
-    }
-    requestAnimationFrame(tick);
-  }
-  tick();
+}
+requestAnimationFrame(tick);
+}
+tick();
 }
 
 // 6. CONVERSIÓN MIDI A FRECUENCIA CON MICROTONALIDAD Y AFINACIÓN LA4
@@ -447,6 +520,42 @@ function createTrackFxChain(ctx, destNode, trackFx) {
   const inputNode = ctx.createGain();
   let currentNode = inputNode;
 
+  // 1. EQ Paramétrico de 3 Bandas (Graves 120Hz / Medios 1kHz / Agudos 5.5kHz)
+  if ((trackFx.eqLow || 0) !== 0) {
+    const low = ctx.createBiquadFilter();
+    low.type = "lowshelf";
+    low.frequency.value = 120;
+    low.gain.value = trackFx.eqLow;
+    currentNode.connect(low);
+    currentNode = low;
+  }
+  if ((trackFx.eqMid || 0) !== 0) {
+    const mid = ctx.createBiquadFilter();
+    mid.type = "peaking";
+    mid.frequency.value = 1000;
+    mid.Q.value = 1.2;
+    mid.gain.value = trackFx.eqMid;
+    currentNode.connect(mid);
+    currentNode = mid;
+  }
+  if ((trackFx.eqHigh || 0) !== 0) {
+    const high = ctx.createBiquadFilter();
+    high.type = "highshelf";
+    high.frequency.value = 5500;
+    high.gain.value = trackFx.eqHigh;
+    currentNode.connect(high);
+    currentNode = high;
+  }
+
+  // 2. Tape Warmth (Saturación de Cinta por Canal)
+  if ((trackFx.tape || 0) > 0) {
+    const shaper = ctx.createWaveShaper();
+    shaper.curve = makeTapeSaturationCurve(trackFx.tape / 10);
+    currentNode.connect(shaper);
+    currentNode = shaper;
+  }
+
+  // 3. Auto-Wah y Flanger por Canal
   if (trackFx.autowah) {
     const wah = ctx.createBiquadFilter();
     wah.type = "bandpass";
@@ -455,7 +564,6 @@ function createTrackFxChain(ctx, destNode, trackFx) {
     currentNode.connect(wah);
     currentNode = wah;
   }
-
   if (trackFx.flanger) {
     const flDelay = ctx.createDelay(0.05);
     flDelay.delayTime.value = 0.006;
@@ -468,6 +576,7 @@ function createTrackFxChain(ctx, destNode, trackFx) {
 
   currentNode.connect(destNode);
 
+  // 4. Eco, Delay y Reverb individuales
   if (trackFx.echo > 0) {
     const echoDelay = ctx.createDelay(2.0);
     echoDelay.delayTime.value = (60 / state.bpm) * 0.75;
@@ -478,7 +587,6 @@ function createTrackFxChain(ctx, destNode, trackFx) {
     echoTone.frequency.value = 2600;
     const echoWet = ctx.createGain();
     echoWet.gain.value = trackFx.echo;
-
     currentNode.connect(echoDelay);
     echoDelay.connect(echoTone);
     echoTone.connect(echoFb);
@@ -486,7 +594,6 @@ function createTrackFxChain(ctx, destNode, trackFx) {
     echoTone.connect(echoWet);
     echoWet.connect(destNode);
   }
-
   if (trackFx.delay > 0) {
     const del = ctx.createDelay(1.0);
     del.delayTime.value = (60 / state.bpm) * 0.5;
@@ -494,14 +601,12 @@ function createTrackFxChain(ctx, destNode, trackFx) {
     delFb.gain.value = 0.25;
     const delWet = ctx.createGain();
     delWet.gain.value = trackFx.delay;
-
     currentNode.connect(del);
     del.connect(delFb);
     delFb.connect(del);
     del.connect(delWet);
     delWet.connect(destNode);
   }
-
   if (trackFx.reverb > 0) {
     const conv = ctx.createConvolver();
     conv.buffer = buildOfflineImpulse(ctx, 1.8, 2.4);
@@ -514,6 +619,7 @@ function createTrackFxChain(ctx, destNode, trackFx) {
 
   return inputNode;
 }
+
 function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, durationSec, volume = 0.8, pan = 0, autotuneAmt = 0) {
   const effectiveMidi = autotuneAmt > 0 ? quantizeMidiToActiveScale(midiNote) : midiNote;
 
@@ -834,11 +940,16 @@ function addNewTrack(instrumentId = null) {
     solo: false,
     notes: [],
     fxOpen: false,
-    fx: {
+
+        fx: {
       reverb: 0,
       delay: 0,
       echo: 0,
       autotune: 0,
+      tape: 0,
+      eqLow: 0,
+      eqMid: 0,
+      eqHigh: 0,
       autowah: false,
       flanger: false
     }
@@ -867,7 +978,7 @@ function renderTracksTCP() {
     const anySolo = isAnyTrackSoloed();
     const div = document.createElement("div");
     const isEffectivelyMuted = track.muted || (anySolo && !track.solo);
-    const hasActiveFx = track.fx.reverb > 0 || track.fx.delay > 0 || track.fx.echo > 0 || track.fx.autotune > 0 || track.fx.autowah || track.fx.flanger;
+    const hasActiveFx = track.fx.reverb > 0 || track.fx.delay > 0 || track.fx.echo > 0 || track.fx.autotune > 0 || (track.fx.tape || 0) > 0 || (track.fx.eqLow || 0) !== 0 || (track.fx.eqMid || 0) !== 0 || (track.fx.eqHigh || 0) !== 0 || track.fx.autowah || track.fx.flanger;
 
     div.className = `track-tcp ${track.id === state.activeTrackId ? "selected" : ""}`;
     div.style.opacity = isEffectivelyMuted ? "0.52" : "1";
@@ -918,8 +1029,24 @@ function renderTracksTCP() {
 
       ${track.fxOpen ? `
       <div class="track-fx-drawer">
-        <div class="fx-drawer-title">🎛 FX Canal: ${track.name}</div>
-        <label class="fx-row-item" title="0% = Natural | 100% = Corrección exacta a la escala activa">
+        <div class="fx-drawer-title">🎛 FX &amp; EQ Canal: ${track.name}</div>
+        <label class="fx-row-item">
+          <span>🎚 EQ Graves</span>
+          <input type="range" min="-12" max="12" step="1" value="${track.fx.eqLow || 0}" oninput="updateTrackFx(${track.id}, 'eqLow', this.value)" ondblclick="this.value=0; updateTrackFx(${track.id}, 'eqLow', 0)" title="120 Hz (-12 a +12 dB)" />
+        </label>
+        <label class="fx-row-item">
+          <span>🎚 EQ Medios</span>
+          <input type="range" min="-12" max="12" step="1" value="${track.fx.eqMid || 0}" oninput="updateTrackFx(${track.id}, 'eqMid', this.value)" ondblclick="this.value=0; updateTrackFx(${track.id}, 'eqMid', 0)" title="1 kHz (-12 a +12 dB)" />
+        </label>
+        <label class="fx-row-item">
+          <span>🎚 EQ Agudos</span>
+          <input type="range" min="-12" max="12" step="1" value="${track.fx.eqHigh || 0}" oninput="updateTrackFx(${track.id}, 'eqHigh', this.value)" ondblclick="this.value=0; updateTrackFx(${track.id}, 'eqHigh', 0)" title="5.5 kHz (-12 a +12 dB)" />
+        </label>
+        <label class="fx-row-item">
+          <span>📼 Tape Warmth</span>
+          <input type="range" min="0" max="100" step="5" value="${track.fx.tape || 0}" oninput="updateTrackFx(${track.id}, 'tape', this.value)" />
+        </label>
+        <label class="fx-row-item">
           <span>🎯 Auto-Tune</span>
           <input type="range" min="0" max="100" step="10" value="${track.fx.autotune || 0}" oninput="updateTrackFx(${track.id}, 'autotune', this.value)" />
         </label>
@@ -1884,6 +2011,31 @@ async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
     offEchoFb.connect(offEcho);
     offEchoTone.connect(offEchoGain);
     offEchoGain.connect(limiter);
+  }
+
+    const tapeDrive = Number(document.getElementById("fx-tape-drive")?.value || 0);
+  if (tapeDrive > 0) {
+    const offTape = offlineCtx.createWaveShaper();
+    offTape.curve = makeTapeSaturationCurve(tapeDrive / 10);
+    fxBus.disconnect(limiter);
+    fxBus.connect(offTape);
+    offTape.connect(limiter);
+  }
+
+  const shimmerMix = Number(document.getElementById("fx-shimmer-mix")?.value || 0) / 100;
+  if (shimmerMix > 0) {
+    const offShimConv = offlineCtx.createConvolver();
+    offShimConv.buffer = buildShimmerImpulse(offlineCtx, 3.8);
+    const offShimFilter = offlineCtx.createBiquadFilter();
+    offShimFilter.type = "highpass";
+    offShimFilter.frequency.value = 650;
+    const offShimGain = offlineCtx.createGain();
+    offShimGain.gain.value = shimmerMix * 0.85;
+
+    fxBus.connect(offShimFilter);
+    offShimFilter.connect(offShimConv);
+    offShimConv.connect(offShimGain);
+    offShimGain.connect(limiter);
   }
 
   limiter.connect(masterOutGain);
