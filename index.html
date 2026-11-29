@@ -269,7 +269,8 @@
             <span class="hint-text">Doble clic: crear nota • Clic derecho/Simple: borrar • Teclado PC (A-L): tocar en vivo</span>
                         <div style="display:flex; gap:0.4rem;">
               <button class="btn-primary-warm btn-xs" onclick="generateGrooveForCurrentTracks(true)" title="Generar nueva variación rítmica y melódica">🎲 Nuevo Groove</button>
-              <button id="btn-hum-to-midi" class="btn-primary-warm btn-xs" onclick="toggleHumToMidi()" title="Tararea o silba una melodía para convertirla en notas MIDI cuantizadas a la escala activa">🎤 Tararear → MIDI</button>
+              <button id="btn-hum-to-midi" class="btn-secondary-warm btn-xs" onclick="toggleHumToMidi()">🎤 Tararear → MIDI</button>
+              <button id="btn-hum-stop" class="btn-danger btn-xs" onclick="stopHumToMidi()" disabled>⏹ Parar</button>
               <button id="btn-ghost-notes" class="btn-secondary-warm btn-xs" onclick="toggleGhostNotes()" title="Ver notas de otras pistas en gris detrás de la pista activa">👻 Fantasma: ON</button>
               <button class="btn-secondary-warm btn-xs" onclick="humanizeActiveTrack()" title="Aplicar micro-variación orgánica de tiempo y dinámica">🌿 Humanizar</button>
               <button class="btn-danger btn-xs" onclick="clearActiveTrackNotes()">🗑 Limpiar Pista</button>
@@ -656,6 +657,12 @@
           <div><strong style="color: var(--sage-green);">8. Archivo MIDI (.mid)</strong><span>Exportación de pistas de notas puras (Ableton, FL Studio, Logic, REAPER)</span></div>
           <span class="inst-badge" style="background: var(--sage-green); color:#fff;">MIDI</span>
         </button>
+
+        <button class="style-preset-btn" onclick="executeStemsExport()" style="display:flex; justify-content:space-between; align-items:center; border-color: var(--amber-primary);">
+          <div><strong style="color: var(--amber-primary);">9. Exportar Pistas Separadas (Stems WAV 24-bit)</strong><span>Descarga cada pista en WAV 24-bit / 48 kHz independiente para REAPER / Ableton</span></div>
+          <span class="inst-badge" style="background: var(--amber-primary); color:#14110f;">STEMS</span>
+        </button>
+
       </div>
 
       <div id="export-progress-status" class="feedback-msg" style="margin-top: 0.85rem; font-family: var(--font-mono);"></div>
