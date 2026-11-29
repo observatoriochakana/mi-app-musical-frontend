@@ -3635,6 +3635,11 @@ function openSamplerModal(instId) {
   document.getElementById("edit-sampler-inst-origin").value = inst.origen_cultural || "";
   document.getElementById("edit-sampler-inst-root").value = inst.nota_raiz || "C4";
   document.getElementById("edit-sampler-inst-desc").value = inst.descripcion_corta || "";
+  const sealCheck = document.getElementById("edit-sampler-inst-sealed");
+  if (sealCheck) {
+  sealCheck.checked = Boolean(inst.sealed);
+  sealCheck.disabled = Boolean(inst.sealed);
+  }
   document.getElementById("tuner-live-readout").textContent = `Instrumento: ${inst.nombre} • Nota raíz: ${inst.nota_raiz}`;
   document.getElementById("sampler-modal").classList.remove("hidden");
   renderSamplerNotesList();
@@ -3701,6 +3706,14 @@ function editSampleNotePrompt(instId, idx) {
 async function saveSamplerAndInstrumentChanges() {
   const inst = state.catalog.instrumentos.find(i => i.id === currentSamplerInstrumentId);
   if (!inst) return;
+  if (inst.sealed) {
+  return showToast("🔒 Este instrumento está sellado. Usa 'Crear Variante' con otro nombre.");
+}
+const wantsSeal = Boolean(document.getElementById("edit-sampler-inst-sealed")?.checked);
+if (wantsSeal && !confirm(`¿Sellar "${inst.nombre}"? Nadie podrá modificarlo después, pero podrán crear variantes con otro nombre.`)) {
+  return;
+}
+inst.sealed = wantsSeal;
 
   const newName = document.getElementById("edit-sampler-inst-name").value.trim();
   const newCat = document.getElementById("edit-sampler-inst-cat").value;
@@ -4558,6 +4571,28 @@ async function switchCommunityTab(tabName) {
         </div>
       `).join("")}
     `;
+    } else if (tabName === "instrumentos") {
+  const sorted = [...state.catalog.instrumentos].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  container.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem;">
+      <span class="muted-text">Edita instrumentos abiertos o crea una variante propia si uno está sellado:</span>
+      <button class="btn-xs btn-primary-warm" onclick="closeCommunityModal(); openNewInstrumentModal();">+ Nuevo Instrumento</button>
+    </div>
+    ${sorted.map(inst => `
+      <div class="fs-item" style="flex-wrap:wrap;">
+        <div>
+          <strong>${inst.sealed ? "🔒 " : ""}${inst.nombre}</strong> <span class="inst-badge">${inst.categoria}</span>
+          <div class="muted-text">${inst.origen_cultural} • Raíz: ${inst.nota_raiz} ${inst.sealed ? "• <em>Sellado</em>" : ""}</div>
+        </div>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn-xs btn-secondary-warm" onclick="auditionInstrument(${inst.id})" title="Escuchar">🔊</button>
+          <button class="btn-xs btn-secondary-warm" onclick="cloneInstrumentVariant(${inst.id})" title="Crear copia editable con otro nombre">🧬 Crear Variante</button>
+          ${inst.sealed ? "" : `<button class="btn-xs btn-primary-warm" onclick="closeCommunityModal(); openSamplerModal(${inst.id});">✏️ Editar</button>`}
+        </div>
+      </div>
+    `).join("")}
+  `;
+
   } else if (tabName === "estilos") {
     const sortedStyles = [...state.catalog.estilos_musicales].sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
     container.innerHTML = `
@@ -4649,4 +4684,35 @@ async function editCommunityStylePrompt(styleId) {
   await pushCommunityEdit("estilos", st);
   switchCommunityTab("estilos");
   showToast(`✅ Estilo "${st.nombre}" actualizado en el espacio común`);
+}
+async function cloneInstrumentVariant(sourceId) {
+  const base = state.catalog.instrumentos.find(i => i.id === sourceId);
+  if (!base) return;
+  const suggested = `${base.nombre} (Variante)`;
+  const newName = prompt(`Nombre para tu nueva variante de "${base.nombre}" (ej: Charango del Sur, Charango de Quirquincho):`, suggested);
+  if (!newName || !newName.trim()) return;
+
+  const cleanName = newName.trim();
+  const exists = state.catalog.instrumentos.some(i => i.nombre.toLowerCase() === cleanName.toLowerCase());
+  if (exists) {
+    return showToast("⚠ Ya existe un instrumento con ese nombre. Elige otro nombre distinto.");
+  }
+
+  const variant = {
+    ...JSON.parse(JSON.stringify(base)),
+    id: Date.now(),
+    nombre: cleanName,
+    sealed: false,
+    descripcion_corta: `${base.descripcion_corta || ""} (Variante basada en ${base.nombre})`.trim()
+  };
+
+  state.catalog.instrumentos.push(variant);
+  saveCatalogToLocalBackup();
+  renderCatalog();
+  renderTracksTCP();
+  await pushInstrumentToCloud(variant);
+  await pushCommunityEdit("instrumentos", variant);
+  closeCommunityModal();
+  showToast(`🧬 Variante "${cleanName}" creada. ¡Ya puedes editarla, grabarle notas o sellarla!`);
+  openSamplerModal(variant.id);
 }

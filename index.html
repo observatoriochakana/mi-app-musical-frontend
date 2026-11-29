@@ -567,7 +567,11 @@
 
       <!-- Botón Guardar Cambios (Nube + Dispositivo) -->
       <div style="display:flex; justify-content:flex-end; gap:0.6rem; border-top:1px solid var(--border-warm); padding-top:0.8rem;">
-        <button class="btn-secondary-warm" onclick="closeSamplerModal()">Cancelar</button>
+        <label class="checkbox-inline" style="margin: 0.4rem 0; color: var(--amber-primary); font-weight: 600;">
+          <input type="checkbox" id="edit-sampler-inst-sealed" />
+           🔒 Sellar instrumento (bloquear ediciones futuras; otros podrán crear variantes con otro nombre)
+        </label>
+<button class="btn-secondary-warm" onclick="closeSamplerModal()">Cancelar</button>
         <button class="btn-primary-warm" onclick="saveSamplerAndInstrumentChanges()">💾 Guardar Cambios</button>
       </div>
     </div>
