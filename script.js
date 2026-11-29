@@ -2582,6 +2582,7 @@ function switchEditorTab(tabName) {
   document.querySelectorAll(".editor-tab-content").forEach(c => c.classList.remove("active"));
   document.getElementById(`tab-${tabName}`).classList.add("active");
   if (tabName === "pianoroll") renderPianoRoll();
+  if (tabName === "livepads") renderLivePadsView();
 }
 
 function toggleShortcutsModal(show) {
@@ -3103,61 +3104,109 @@ function parseAndLoadReaperRpp(rppText, fileName) {
   showToast(`🎛 Proyecto REAPER "${fileName}" importado (${state.tracks.length} pistas)`);
 }
 
-function parseAndLoadReaperRpp(rppText, fileName) {
-  const tempoMatch = rppText.match(/TEMPO\s+([\d.]+)/);
-  if (tempoMatch) updateBpm(Math.round(Number(tempoMatch[1])));
+function parseAndLoadStandardMidi(arrayBuffer, fileName) {
+  const view = new DataView(arrayBuffer);
+  if (view.getUint32(0) !== 0x4D546864) throw new Error("Cabecera MIDI inválida");
 
-  const trackBlocks = rppText.split(/<TRACK\b/).slice(1);
-  if (trackBlocks.length === 0) throw new Error("El archivo .rpp no contiene pistas");
+  const numTracks = view.getUint16(10);
+  const division = view.getUint16(12);
+  const ticksPer16th = Math.max(1, Math.round(division / 4));
+
+  let offset = 14;
+  const importedTracks = [];
+
+  for (let t = 0; t < numTracks && offset < view.byteLength - 8; t++) {
+    const chunkType = view.getUint32(offset);
+    const chunkLen = view.getUint32(offset + 4);
+    offset += 8;
+    const chunkEnd = Math.min(view.byteLength, offset + chunkLen);
+
+    if (chunkType === 0x4D54726B) {
+      let pos = offset;
+      let absTicks = 0;
+      let runningStatus = 0;
+      const notes = [];
+      const openNotes = {};
+      let trackTitle = "";
+
+      while (pos < chunkEnd) {
+        let delta = 0;
+        let b = 0;
+        do {
+          b = view.getUint8(pos++);
+          delta = (delta << 7) | (b & 0x7F);
+        } while ((b & 0x80) && pos < chunkEnd);
+        absTicks += delta;
+
+        if (pos >= chunkEnd) break;
+        let status = view.getUint8(pos);
+        if (status < 0x80) {
+          status = runningStatus;
+        } else {
+          pos++;
+          if (status < 0xF0) runningStatus = status;
+        }
+
+        if (status === 0xFF) {
+          const metaType = view.getUint8(pos++);
+          let metaLen = 0;
+          do {
+            b = view.getUint8(pos++);
+            metaLen = (metaLen << 7) | (b & 0x7F);
+          } while ((b & 0x80) && pos < chunkEnd);
+
+          if (metaType === 0x51 && metaLen === 3 && pos + 3 <= chunkEnd) {
+            const micros = (view.getUint8(pos) << 16) | (view.getUint8(pos + 1) << 8) | view.getUint8(pos + 2);
+            if (micros > 0) updateBpm(Math.round(60000000 / micros));
+          } else if (metaType === 0x03 && metaLen > 0) {
+            const bytes = new Uint8Array(arrayBuffer, pos, Math.min(metaLen, chunkEnd - pos));
+            trackTitle = new TextDecoder().decode(bytes).trim();
+          }
+          pos += metaLen;
+        } else if (status === 0xF0 || status === 0xF7) {
+          let sysLen = 0;
+          do {
+            b = view.getUint8(pos++);
+            sysLen = (sysLen << 7) | (b & 0x7F);
+          } while ((b & 0x80) && pos < chunkEnd);
+          pos += sysLen;
+        } else {
+          const cmd = status & 0xF0;
+          const d1 = view.getUint8(pos++);
+          const d2 = (cmd === 0xC0 || cmd === 0xD0) ? 0 : view.getUint8(pos++);
+          const step = Math.floor(absTicks / ticksPer16th) % state.totalSteps;
+
+          if (cmd === 0x90 && d2 > 0) {
+            openNotes[d1] = { step, vel: d2 };
+          } else if ((cmd === 0x80 || (cmd === 0x90 && d2 === 0)) && openNotes[d1]) {
+            const start = openNotes[d1].step;
+            const len = Math.max(1, step - start);
+            notes.push({ midi: d1, step: start, len, vel: Number((openNotes[d1].vel / 127).toFixed(2)) });
+            delete openNotes[d1];
+          }
+        }
+      }
+      if (notes.length > 0) importedTracks.push({ title: trackTitle, notes });
+    }
+    offset = chunkEnd;
+  }
+
+  if (importedTracks.length === 0) throw new Error("No se encontraron pistas con notas MIDI");
 
   state.tracks = [];
-  trackBlocks.forEach((block, idx) => {
-    const nameMatch = block.match(/NAME\s+"([^"]*)"/);
-    const volPanMatch = block.match(/VOLPAN\s+([\d.]+)\s+([-\d.]+)/);
-    const trackName = (nameMatch && nameMatch[1]) ? nameMatch[1] : `Pista REAPER ${idx + 1}`;
-
-    // Buscar si el nombre coincide con un instrumento del catálogo étnico
-    const matchedInst = state.catalog.instrumentos.find(i =>
-      i.nombre.toLowerCase().includes(trackName.toLowerCase()) ||
-      trackName.toLowerCase().includes(i.nombre.split(" ")[0].toLowerCase())
-    ) || state.catalog.instrumentos[idx % state.catalog.instrumentos.length];
-
-    const newTr = addNewTrack(matchedInst.id);
-    newTr.name = `${trackName} (${matchedInst.nombre})`;
-    if (volPanMatch) {
-      newTr.volume = Math.min(1.25, Math.max(0, Number(volPanMatch[1]) * 0.8));
-      newTr.pan = Math.min(1, Math.max(-1, Number(volPanMatch[2])));
-    }
-
-    // Extraer eventos MIDI embebidos en el ítem de REAPER (E delta status note vel)
-    const midiEvents = [...block.matchAll(/^\s*E\s+(\d+)\s+([0-9a-fA-F]{2})\s+([0-9a-fA-F]{2})\s+([0-9a-fA-F]{2})/gm)];
-    let absTicks = 0;
-    const activeNotes = {};
-    const ticksPer16th = 240; // Resolución estándar REAPER (960 PPQ / 4)
-
-    midiEvents.forEach(ev => {
-      absTicks += parseInt(ev[1], 10);
-      const status = parseInt(ev[2], 16) & 0xF0;
-      const note = parseInt(ev[3], 16);
-      const vel = parseInt(ev[4], 16);
-      const step = Math.floor(absTicks / ticksPer16th) % state.totalSteps;
-
-      if (status === 0x90 && vel > 0) {
-        activeNotes[note] = step;
-      } else if ((status === 0x80 || (status === 0x90 && vel === 0)) && activeNotes[note] !== undefined) {
-        const startStep = activeNotes[note];
-        const len = Math.max(1, step - startStep);
-        newTr.notes.push({ midi: note, step: startStep, len, vel: Number((vel / 127).toFixed(2)) || 0.85 });
-        delete activeNotes[note];
-      }
-    });
+  importedTracks.forEach((trData, idx) => {
+    const inst = state.catalog.instrumentos[idx % state.catalog.instrumentos.length];
+    const newTr = addNewTrack(inst.id);
+    if (trData.title) newTr.name = `${trData.title} (${inst.nombre})`;
+    newTr.notes = trData.notes;
   });
 
   switchView("studio");
   renderTracksTCP();
   renderPianoRoll();
-  showToast(`🎛 Proyecto REAPER "${fileName}" importado (${state.tracks.length} pistas)`);
+  showToast(`🎼 Proyecto MIDI "${fileName}" abierto (${state.tracks.length} pistas)`);
 }
+
 
 function showToast(msg) {
   const container = document.getElementById("toast-container");
