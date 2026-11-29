@@ -2337,6 +2337,66 @@ function encodeBufferToOgg320(buffer) {
   });
 }
 
+async function executeStemsExport() {
+  const statusEl = document.getElementById("export-progress-status");
+  const baseName = `EthnoReaper_${state.bpm}BPM_Stem`;
+  const totalNotes = state.tracks.reduce((sum, t) => sum + t.notes.length, 0);
+  if (totalNotes === 0) generateGrooveForCurrentTracks(false);
+
+  // Guardar estado actual de Mute/Solo para restaurarlo al terminar
+  const backupStates = state.tracks.map(t => ({ id: t.id, muted: t.muted, solo: t.solo }));
+  const backupImported = state.importedAudioTracks.map(a => ({ id: a.id, muted: a.muted, solo: a.solo }));
+
+  try {
+    // 1. Exportar cada pista de instrumento por separado
+    for (let i = 0; i < state.tracks.length; i++) {
+      const targetTrack = state.tracks[i];
+      if (targetTrack.notes.length === 0) continue;
+
+      statusEl.textContent = `⏳ Renderizando Stem ${i + 1}/${state.tracks.length}: ${targetTrack.name}...`;
+      state.tracks.forEach(t => { t.muted = t.id !== targetTrack.id; t.solo = false; });
+      state.importedAudioTracks.forEach(a => { a.muted = true; a.solo = false; });
+
+      const stemBuf = await renderProjectOfflineBuffer(48000);
+      const wavBlob = audioBufferToWav(stemBuf, 24);
+      const safeTrackName = targetTrack.name.replace(/[^a-zA-Z0-9_-]/g, "_");
+      triggerBlobDownload(wavBlob, `${baseName}_${i + 1}_${safeTrackName}_24bit.wav`);
+      await new Promise(r => setTimeout(r, 250));
+    }
+
+    // 2. Exportar también pistas de voz/audio importadas si existen
+    state.tracks.forEach(t => { t.muted = true; t.solo = false; });
+    for (let j = 0; j < state.importedAudioTracks.length; j++) {
+      const targetAudio = state.importedAudioTracks[j];
+      statusEl.textContent = `⏳ Renderizando Stem Audio: ${targetAudio.name}...`;
+      state.importedAudioTracks.forEach(a => { a.muted = a.id !== targetAudio.id; a.solo = false; });
+
+      const stemBuf = await renderProjectOfflineBuffer(48000);
+      const wavBlob = audioBufferToWav(stemBuf, 24);
+      const safeAudioName = targetAudio.name.replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_");
+      triggerBlobDownload(wavBlob, `${baseName}_Audio_${j + 1}_${safeAudioName}_24bit.wav`);
+      await new Promise(r => setTimeout(r, 250));
+    }
+
+    statusEl.textContent = "✅ Todos los Stems (24-bit / 48 kHz) exportados.";
+    showToast("✅ Stems WAV 24-bit descargados");
+  } catch (err) {
+    statusEl.textContent = `⚠ Error en Stems: ${err.message}`;
+  } finally {
+    // Restaurar Mute/Solo originales
+    backupStates.forEach(b => {
+      const t = state.tracks.find(tr => tr.id === b.id);
+      if (t) { t.muted = b.muted; t.solo = b.solo; }
+    });
+    backupImported.forEach(b => {
+      const a = state.importedAudioTracks.find(au => au.id === b.id);
+      if (a) { a.muted = b.muted; a.solo = b.solo; }
+    });
+    refreshLiveAudioMuting();
+    renderTracksTCP();
+  }
+}
+
 function buildStandardMidiFile() {
   const totalNotes = state.tracks.reduce((sum, t) => sum + t.notes.length, 0);
   if (totalNotes === 0) generateGrooveForCurrentTracks(false);
@@ -2773,6 +2833,226 @@ async function saveCurrentProject() {
     })
   });
   showToast("💾 Sesión guardada en el servidor");
+}
+
+function exportProjectFileEthno() {
+  const title = prompt("Nombre del proyecto EthnoReaper:", `Sesion_${state.bpm}BPM`);
+  if (!title) return;
+
+  const projectPayload = {
+    version: "EthnoReaper-2.0",
+    savedAt: new Date().toISOString(),
+    title,
+    bpm: state.bpm,
+    swing: state.swing,
+    scale: state.scale,
+    baseTuning: state.baseTuning,
+    timeSignature: state.timeSignature,
+    tracks: state.tracks,
+    fxMaster: {
+      reverbSpace: document.getElementById("fx-reverb-space")?.value || "Sala",
+      reverbMix: document.getElementById("fx-reverb-mix")?.value || 0,
+      delayDiv: document.getElementById("fx-delay-div")?.value || "off",
+      delayMix: document.getElementById("fx-delay-mix")?.value || 0,
+      autowahQ: document.getElementById("fx-autowah-q")?.value || 0,
+      flangerDepth: document.getElementById("fx-flanger-depth")?.value || 0,
+      echoMix: document.getElementById("fx-echo-mix")?.value || 0,
+      tapeDrive: document.getElementById("fx-tape-drive")?.value || 0,
+      shimmerMix: document.getElementById("fx-shimmer-mix")?.value || 0,
+      masterVol: document.getElementById("master-volume")?.value || 90
+    }
+  };
+
+  const blob = new Blob([JSON.stringify(projectPayload, null, 2)], { type: "application/json" });
+  const safeName = title.replace(/[^a-zA-Z0-9_-]/g, "_");
+  triggerBlobDownload(blob, `${safeName}.ethno`);
+  showToast(`💾 Proyecto guardado: ${safeName}.ethno`);
+}
+
+async function importProjectFileEthno(fileList) {
+  if (!fileList || fileList.length === 0) return;
+  const files = Array.from(fileList);
+  const firstFile = files[0];
+  const ext = firstFile.name.split(".").pop().toLowerCase();
+
+  try {
+    // 1. Stems / Pistas de audio exportadas de cualquier DAW (Ableton, FL, Logic, Pro Tools)
+    if (["wav", "mp3", "flac", "ogg", "m4a", "aac"].includes(ext)) {
+      await importLocalAudioFiles(fileList);
+      switchView("studio");
+      showToast(`🎚 ${files.length} pista(s) de DAW importada(s) al mezclador`);
+      return;
+    }
+
+    // 2. Archivo MIDI multipista (.mid / .midi) de Ableton, FL Studio, Logic, Cubase, REAPER
+    if (ext === "mid" || ext === "midi") {
+      const buf = await firstFile.arrayBuffer();
+      parseAndLoadStandardMidi(buf, firstFile.name);
+      return;
+    }
+
+    // 3. Proyecto nativo de REAPER (.rpp)
+    if (ext === "rpp") {
+      const rppText = await firstFile.text();
+      parseAndLoadReaperRpp(rppText, firstFile.name);
+      return;
+    }
+
+    // 4. Proyecto nativo EthnoReaper (.ethno / .json)
+    const text = await firstFile.text();
+    const data = JSON.parse(text);
+    if (!Array.isArray(data.tracks)) throw new Error("Formato de proyecto no reconocido");
+
+    updateBpm(data.bpm || 105);
+    state.swing = data.swing || 0;
+    document.getElementById("swing-input").value = state.swing;
+    state.timeSignature = data.timeSignature || "4/4";
+
+    if (data.scale && SCALES_MAP[data.scale]) {
+      document.getElementById("scale-select").value = data.scale;
+      updateScale(data.scale);
+    }
+    if (data.baseTuning) {
+      document.getElementById("tuning-select").value = data.baseTuning;
+      updateBaseTuning(data.baseTuning);
+    }
+
+    state.tracks = data.tracks;
+    state.activeTrackId = state.tracks[0]?.id || null;
+
+    if (data.fxMaster) {
+      document.getElementById("fx-reverb-space").value = data.fxMaster.reverbSpace || "Sala";
+      document.getElementById("fx-reverb-mix").value = data.fxMaster.reverbMix || 0;
+      document.getElementById("fx-delay-div").value = data.fxMaster.delayDiv || "off";
+      document.getElementById("fx-delay-mix").value = data.fxMaster.delayMix || 0;
+      document.getElementById("fx-autowah-q").value = data.fxMaster.autowahQ || 0;
+      document.getElementById("fx-flanger-depth").value = data.fxMaster.flangerDepth || 0;
+      document.getElementById("fx-echo-mix").value = data.fxMaster.echoMix || 0;
+      document.getElementById("fx-tape-drive").value = data.fxMaster.tapeDrive || 0;
+      document.getElementById("fx-shimmer-mix").value = data.fxMaster.shimmerMix || 0;
+      document.getElementById("master-volume").value = data.fxMaster.masterVol || 90;
+      updateMasterFX();
+    }
+
+    switchView("studio");
+    renderTracksTCP();
+    renderPianoRoll();
+    showToast(`📂 Proyecto "${data.title || firstFile.name}" cargado`);
+  } catch (err) {
+    showToast(`⚠ No se pudo abrir el archivo: ${err.message}`);
+  }
+}
+
+function parseAndLoadReaperRpp(rppText, fileName) {
+  const tempoMatch = rppText.match(/TEMPO\s+([\d.]+)/);
+  if (tempoMatch) updateBpm(Math.round(Number(tempoMatch[1])));
+
+  const trackBlocks = rppText.split(/<TRACK\b/).slice(1);
+  if (trackBlocks.length === 0) throw new Error("El archivo .rpp no contiene pistas");
+
+  state.tracks = [];
+  trackBlocks.forEach((block, idx) => {
+    const nameMatch = block.match(/NAME\s+"([^"]*)"/);
+    const volPanMatch = block.match(/VOLPAN\s+([\d.]+)\s+([-\d.]+)/);
+    const trackName = (nameMatch && nameMatch[1]) ? nameMatch[1] : `Pista REAPER ${idx + 1}`;
+
+    // Buscar si el nombre coincide con un instrumento del catálogo étnico
+    const matchedInst = state.catalog.instrumentos.find(i =>
+      i.nombre.toLowerCase().includes(trackName.toLowerCase()) ||
+      trackName.toLowerCase().includes(i.nombre.split(" ")[0].toLowerCase())
+    ) || state.catalog.instrumentos[idx % state.catalog.instrumentos.length];
+
+    const newTr = addNewTrack(matchedInst.id);
+    newTr.name = `${trackName} (${matchedInst.nombre})`;
+    if (volPanMatch) {
+      newTr.volume = Math.min(1.25, Math.max(0, Number(volPanMatch[1]) * 0.8));
+      newTr.pan = Math.min(1, Math.max(-1, Number(volPanMatch[2])));
+    }
+
+    // Extraer eventos MIDI embebidos en el ítem de REAPER (E delta status note vel)
+    const midiEvents = [...block.matchAll(/^\s*E\s+(\d+)\s+([0-9a-fA-F]{2})\s+([0-9a-fA-F]{2})\s+([0-9a-fA-F]{2})/gm)];
+    let absTicks = 0;
+    const activeNotes = {};
+    const ticksPer16th = 240; // Resolución estándar REAPER (960 PPQ / 4)
+
+    midiEvents.forEach(ev => {
+      absTicks += parseInt(ev[1], 10);
+      const status = parseInt(ev[2], 16) & 0xF0;
+      const note = parseInt(ev[3], 16);
+      const vel = parseInt(ev[4], 16);
+      const step = Math.floor(absTicks / ticksPer16th) % state.totalSteps;
+
+      if (status === 0x90 && vel > 0) {
+        activeNotes[note] = step;
+      } else if ((status === 0x80 || (status === 0x90 && vel === 0)) && activeNotes[note] !== undefined) {
+        const startStep = activeNotes[note];
+        const len = Math.max(1, step - startStep);
+        newTr.notes.push({ midi: note, step: startStep, len, vel: Number((vel / 127).toFixed(2)) || 0.85 });
+        delete activeNotes[note];
+      }
+    });
+  });
+
+  switchView("studio");
+  renderTracksTCP();
+  renderPianoRoll();
+  showToast(`🎛 Proyecto REAPER "${fileName}" importado (${state.tracks.length} pistas)`);
+}
+
+function parseAndLoadReaperRpp(rppText, fileName) {
+  const tempoMatch = rppText.match(/TEMPO\s+([\d.]+)/);
+  if (tempoMatch) updateBpm(Math.round(Number(tempoMatch[1])));
+
+  const trackBlocks = rppText.split(/<TRACK\b/).slice(1);
+  if (trackBlocks.length === 0) throw new Error("El archivo .rpp no contiene pistas");
+
+  state.tracks = [];
+  trackBlocks.forEach((block, idx) => {
+    const nameMatch = block.match(/NAME\s+"([^"]*)"/);
+    const volPanMatch = block.match(/VOLPAN\s+([\d.]+)\s+([-\d.]+)/);
+    const trackName = (nameMatch && nameMatch[1]) ? nameMatch[1] : `Pista REAPER ${idx + 1}`;
+
+    // Buscar si el nombre coincide con un instrumento del catálogo étnico
+    const matchedInst = state.catalog.instrumentos.find(i =>
+      i.nombre.toLowerCase().includes(trackName.toLowerCase()) ||
+      trackName.toLowerCase().includes(i.nombre.split(" ")[0].toLowerCase())
+    ) || state.catalog.instrumentos[idx % state.catalog.instrumentos.length];
+
+    const newTr = addNewTrack(matchedInst.id);
+    newTr.name = `${trackName} (${matchedInst.nombre})`;
+    if (volPanMatch) {
+      newTr.volume = Math.min(1.25, Math.max(0, Number(volPanMatch[1]) * 0.8));
+      newTr.pan = Math.min(1, Math.max(-1, Number(volPanMatch[2])));
+    }
+
+    // Extraer eventos MIDI embebidos en el ítem de REAPER (E delta status note vel)
+    const midiEvents = [...block.matchAll(/^\s*E\s+(\d+)\s+([0-9a-fA-F]{2})\s+([0-9a-fA-F]{2})\s+([0-9a-fA-F]{2})/gm)];
+    let absTicks = 0;
+    const activeNotes = {};
+    const ticksPer16th = 240; // Resolución estándar REAPER (960 PPQ / 4)
+
+    midiEvents.forEach(ev => {
+      absTicks += parseInt(ev[1], 10);
+      const status = parseInt(ev[2], 16) & 0xF0;
+      const note = parseInt(ev[3], 16);
+      const vel = parseInt(ev[4], 16);
+      const step = Math.floor(absTicks / ticksPer16th) % state.totalSteps;
+
+      if (status === 0x90 && vel > 0) {
+        activeNotes[note] = step;
+      } else if ((status === 0x80 || (status === 0x90 && vel === 0)) && activeNotes[note] !== undefined) {
+        const startStep = activeNotes[note];
+        const len = Math.max(1, step - startStep);
+        newTr.notes.push({ midi: note, step: startStep, len, vel: Number((vel / 127).toFixed(2)) || 0.85 });
+        delete activeNotes[note];
+      }
+    });
+  });
+
+  switchView("studio");
+  renderTracksTCP();
+  renderPianoRoll();
+  showToast(`🎛 Proyecto REAPER "${fileName}" importado (${state.tracks.length} pistas)`);
 }
 
 function showToast(msg) {

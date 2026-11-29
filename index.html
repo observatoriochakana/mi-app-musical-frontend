@@ -155,7 +155,9 @@
       </div>
 
       <div class="transport-export">
-        <button class="btn-secondary-warm btn-sm" onclick="saveCurrentProject()" title="Guardar sesión en el servidor">💾 Guardar Sesión</button>
+     <button class="btn-secondary-warm btn-sm" onclick="exportProjectFileEthno()" title="Descargar proyecto completo (.ethno) para continuar después">💾 Guardar Proyecto</button>
+        <input type="file" id="load-ethno-input" accept=".ethno,.json,.rpp,.mid,.midi,.wav,.mp3,.flac,.ogg,.m4a" multiple style="display:none" onchange="importProjectFileEthno(this.files)" />
+        <button class="btn-secondary-warm btn-sm" onclick="document.getElementById('load-ethno-input').click()" title="Abrir proyecto .ethno, REAPER (.rpp), MIDI (.mid) o Stems de otros DAWs">📂 Abrir Proyecto / DAW</button>
                 <button class="btn-primary-warm btn-sm" onclick="openExportModal()" title="Abrir opciones de exportación Master">⬇ Exportar Master</button>
                 <button class="btn-icon" onclick="toggleShortcutsModal(true)" title="Ver Atajos de Teclado REAPER">⌨</button>
       </div>
