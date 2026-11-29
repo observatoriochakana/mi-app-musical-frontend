@@ -900,10 +900,15 @@ function renderTracksTCP() {
           <span>⏱ Delay Corto</span>
           <input type="range" min="0" max="0.8" step="0.05" value="${track.fx.delay}" oninput="updateTrackFx(${track.id}, 'delay', this.value)" />
         </label>
-        <div class="fx-toggles-row">
-          <label><input type="checkbox" ${track.fx.autowah ? "checked" : ""} onchange="updateTrackFx(${track.id}, 'autowah', this.checked)" /> Auto-Wah</label>
-          <label><input type="checkbox" ${track.fx.flanger ? "checked" : ""} onchange="updateTrackFx(${track.id}, 'flanger', this.checked)" /> Flanger</label>
-        </div>
+               <label class="fx-row-item">
+          <span>Auto-Wah</span>
+          <input type="range" min="0" max="1" step="0.05" value="${track.fx.autowah || 0}" oninput="updateTrackFX('${track.id}', 'autowah', parseFloat(this.value))">
+        </label>
+        <label class="fx-row-item">
+          <span>Flanger</span>
+          <input type="range" min="0" max="1" step="0.05" value="${track.fx.flanger || 0}" oninput="updateTrackFX('${track.id}', 'flanger', parseFloat(this.value))">
+        </label>
+
       </div>` : ""}
     `;
     container.appendChild(div);
