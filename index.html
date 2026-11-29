@@ -338,11 +338,20 @@
             <span id="fx-reverb-val">0%</span>
           </div>
           <select id="fx-reverb-space" class="warm-select full-width" onchange="updateMasterFX()">
-            <option value="Sala">Sala Acústica (Tiny Desk)</option>
+            <option value="Sala" selected>Sala Acústica (Tiny Desk)</option>
+            <option value="EstudioMadera">Estudio de Madera Cálida</option>
+            <option value="Ruka">Ruka Ceremonial (Tierra y Madera)</option>
             <option value="Templo">Templo de Piedra</option>
+            <option value="TemploAndino">Templo Andino / Chavín</option>
             <option value="Cueva">Cueva Ancestral</option>
-            <option value="Cañón">Cañón / Valle Andino</option>
+            <option value="CamaraMegalitica">Cámara Megalítica (110 Hz)</option>
+            <option value="BosqueNativo">Bosque Nativo / Selva</option>
+            <option value="ValleElqui">Valle del Elqui (Cielo Abierto)</option>
+            <option value="Canon">Cañón / Quebrada Andina</option>
+            <option value="DesiertoAtacama">Desierto de Atacama (Seco Amplio)</option>
+            <option value="Catedral">Catedral / Domo Resonante</option>
           </select>
+
           <input type="range" id="fx-reverb-mix" min="0" max="85" value="0" oninput="updateMasterFX()" />
         </div>
 

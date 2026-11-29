@@ -346,10 +346,20 @@ function updateMasterFX() {
 
   const spaceParams = {
     "Sala": [1.2, 3.0],
+    "EstudioMadera": [0.9, 3.6],
+    "Ruka": [1.1, 3.4],
     "Templo": [3.2, 1.8],
+    "TemploAndino": [3.6, 1.7],
     "Cueva": [2.6, 2.0],
-    "Cañón": [4.0, 1.5]
+    "CamaraMegalitica": [2.9, 1.9],
+    "BosqueNativo": [1.8, 2.8],
+    "ValleElqui": [3.4, 2.1],
+    "Canon": [4.2, 1.4],
+    "Cañón": [4.2, 1.4],
+    "DesiertoAtacama": [2.2, 2.6],
+    "Catedral": [4.8, 1.3]
   };
+
   const [dur, dec] = spaceParams[revSpace] || [1.5, 2.5];
   convolverNode.buffer = createImpulseResponse(dur, dec);
 
@@ -1813,7 +1823,21 @@ async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
     const revMix = Number(document.getElementById("fx-reverb-mix")?.value || 0) / 100;
   if (revMix > 0) {
     const revSpace = document.getElementById("fx-reverb-space")?.value || "Sala";
-    const spaceMap = { "Sala": [1.2, 3.0], "Templo": [3.2, 1.8], "Cueva": [2.6, 2.0], "Cañón": [4.0, 1.5] };
+    const spaceMap = {
+      "Sala": [1.2, 3.0],
+      "EstudioMadera": [0.9, 3.6],
+      "Ruka": [1.1, 3.4],
+      "Templo": [3.2, 1.8],
+      "TemploAndino": [3.6, 1.7],
+      "Cueva": [2.6, 2.0],
+      "CamaraMegalitica": [2.9, 1.9],
+      "BosqueNativo": [1.8, 2.8],
+      "ValleElqui": [3.4, 2.1],
+      "Canon": [4.2, 1.4],
+      "Cañón": [4.2, 1.4],
+      "DesiertoAtacama": [2.2, 2.6],
+      "Catedral": [4.8, 1.3]
+    };
     const [dur, dec] = spaceMap[revSpace] || [1.5, 2.5];
     const offlineConv = offlineCtx.createConvolver();
     offlineConv.buffer = buildOfflineImpulse(offlineCtx, dur, dec);
