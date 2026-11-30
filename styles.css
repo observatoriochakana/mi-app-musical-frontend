@@ -688,3 +688,38 @@ button, select, input[type="range"], .pc-key-btn, .style-preset-btn {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* COMPACTAR FX RACK & MASTER (MENOS ALTO VISUAL) */
+.fx-rack-panel {
+  gap: 0.38rem !important;
+  padding: 0.65rem !important;
+}
+
+.fx-module {
+  padding: 0.42rem 0.6rem !important;
+  gap: 0.22rem !important;
+}
+
+.fx-module-header {
+  font-size: 0.78rem !important;
+  margin-bottom: 0.1rem !important;
+}
+
+.fx-module .small-label {
+  font-size: 0.68rem !important;
+  line-height: 1.1 !important;
+}
+
+.fx-module select.warm-select {
+  padding: 0.2rem 0.4rem !important;
+  font-size: 0.75rem !important;
+}
+
+.fx-module input[type="range"] {
+  margin: 0.1rem 0 !important;
+  height: 14px !important;
+}
+
+#master-spectrum-canvas {
+  height: 44px !important;
+}
