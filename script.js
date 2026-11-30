@@ -557,8 +557,22 @@ function quantizeMidiToActiveScale(midiNote) {
 }
 
 // 7. SÍNTESIS FÍSICA ORGÁNICA POR TIMBRE ÉTNICO + ADSR
-function createTrackFxChain(ctx, destNode, trackFx) {
+
+  function createTrackFxChain(ctx, destNode, trackFx) {
   if (!trackFx) return destNode;
+
+  const isDry =
+    (trackFx.eqLow || 0) === 0 &&
+    (trackFx.eqMid || 0) === 0 &&
+    (trackFx.eqHigh || 0) === 0 &&
+    (trackFx.tape || 0) === 0 &&
+    !trackFx.autowah &&
+    !trackFx.flanger &&
+    (trackFx.echo || 0) === 0 &&
+    (trackFx.delay || 0) === 0 &&
+    (trackFx.reverb || 0) === 0;
+
+  if (isDry) return destNode;
 
   const inputNode = ctx.createGain();
   let currentNode = inputNode;
@@ -663,8 +677,19 @@ function createTrackFxChain(ctx, destNode, trackFx) {
   return inputNode;
 }
 
+const isMobileDevice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const MAX_ACTIVE_VOICES = isMobileDevice ? 14 : 28;
+let currentActiveVoices = 0;
+const ksPluckBufferCache = new Map();
+
 function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, durationSec, volume = 0.8, pan = 0, autotuneAmt = 0) {
   const effectiveMidi = autotuneAmt > 0 ? quantizeMidiToActiveScale(midiNote) : midiNote;
+
+    if (ctx === audioCtx && currentActiveVoices >= MAX_ACTIVE_VOICES) return;
+  if (ctx === audioCtx) {
+    currentActiveVoices++;
+    setTimeout(() => { currentActiveVoices = Math.max(0, currentActiveVoices - 1); }, Math.min(2500, (durationSec + 0.4) * 1000));
+  }
 
   // SI EL INSTRUMENTO TIENE SAMPLES REALES CARGADOS, USAR MULTISAMPLER AFINADO
   if (Array.isArray(instrument.customSamples) && instrument.customSamples.length > 0 && instrument._decodedBuffers) {
@@ -815,29 +840,39 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
     osc.stop(endRelease + 0.05);
   } else if (timbre === "pluck_warm" || timbre === "pluck_bright" || timbre === "bass_upright") {
     
-    // SÍNTESIS FÍSICA KARPLUS-STRONG REAL (CUERDA PULSADA ORGÁNICA)
+        // SÍNTESIS FÍSICA KARPLUS-STRONG CON CACHÉ ULTRALIVIANA
     const sr = ctx.sampleRate;
-    const totalLen = Math.floor(sr * (Math.max(durationSec, 0.25) + adsr.release));
-    const ksBuffer = ctx.createBuffer(1, totalLen, sr);
-    const out = ksBuffer.getChannelData(0);
-    const period = Math.max(2, Math.round(sr / freq));
-    const ring = new Float32Array(period);
+    const cacheKey = `${sr}_${Math.round(freq * 10)}_${timbre}`;
+    let ksBuffer = ksPluckBufferCache.get(cacheKey);
 
-    // Excitación inicial de púa / dedo sobre la cuerda
-    for (let i = 0; i < period; i++) {
-      ring[i] = (Math.random() * 2 - 1) * (timbre === "pluck_bright" ? 1.0 : 0.85);
-    }
+    if (!ksBuffer) {
+      const totalLen = Math.floor(sr * 1.8);
+      ksBuffer = ctx.createBuffer(1, totalLen, sr);
+      const out = ksBuffer.getChannelData(0);
+      const period = Math.max(2, Math.round(sr / freq));
+      const ring = new Float32Array(period);
 
-    const damping = timbre === "bass_upright" ? 0.996 : timbre === "pluck_bright" ? 0.993 : 0.994;
-    const brightness = timbre === "pluck_bright" ? 0.55 : 0.42;
-    let ptr = 0;
+      for (let i = 0; i < period; i++) {
+        ring[i] = (Math.random() * 2 - 1) * (timbre === "pluck_bright" ? 1.0 : 0.85);
+      }
 
-    for (let i = 0; i < totalLen; i++) {
-      const nextPtr = (ptr + 1) % period;
-      const filtered = damping * (brightness * ring[ptr] + (1 - brightness) * ring[nextPtr]);
-      out[i] = ring[ptr];
-      ring[ptr] = filtered;
-      ptr = nextPtr;
+      const damping = timbre === "bass_upright" ? 0.996 : timbre === "pluck_bright" ? 0.993 : 0.994;
+      const brightness = timbre === "pluck_bright" ? 0.55 : 0.42;
+      let ptr = 0;
+
+      for (let i = 0; i < totalLen; i++) {
+        const nextPtr = (ptr + 1) % period;
+        const filtered = damping * (brightness * ring[ptr] + (1 - brightness) * ring[nextPtr]);
+        out[i] = ring[ptr];
+        ring[ptr] = filtered;
+        ptr = nextPtr;
+      }
+
+      if (ksPluckBufferCache.size > 60) {
+        const firstKey = ksPluckBufferCache.keys().next().value;
+        ksPluckBufferCache.delete(firstKey);
+      }
+      ksPluckBufferCache.set(cacheKey, ksBuffer);
     }
 
     const src = ctx.createBufferSource();
@@ -845,6 +880,7 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
     src.connect(envGain);
     src.start(startTime);
     src.stop(endRelease + 0.05);
+
   } else {
     const osc = ctx.createOscillator();
     const overtone = ctx.createOscillator();
@@ -5805,3 +5841,107 @@ function clearAcousticLooper() {
   renderAcousticLooperUI();
   showToast("🗑 Loop borrado");
 }
+
+// ==========================================================================
+// GRABADORA MASTER TAPE EN VIVO + AUTOGUARDADO ANTI-PÉRDIDAS
+// ==========================================================================
+let masterTapeRecorder = null;
+let masterTapeChunks = [];
+let isMasterTapeRecording = false;
+
+function toggleMasterTapeRecording() {
+  initAudioEngine();
+  const btn = document.getElementById("btn-master-tape-rec");
+
+  // Si ya está grabando -> detener y descargar el archivo WAV de toda la sesión en vivo
+  if (isMasterTapeRecording && masterTapeRecorder) {
+    masterTapeRecorder.stop();
+    isMasterTapeRecording = false;
+    if (btn) {
+      btn.textContent = "📼 Grabar En Vivo";
+      btn.classList.remove("active-rec");
+    }
+    return;
+  }
+
+  try {
+    const destStream = audioCtx.createMediaStreamDestination();
+    masterGain.connect(destStream);
+
+    masterTapeChunks = [];
+    masterTapeRecorder = new MediaRecorder(destStream.stream);
+    masterTapeRecorder.ondataavailable = (e) => {
+      if (e.data.size > 0) masterTapeChunks.push(e.data);
+    };
+
+    masterTapeRecorder.onstop = async () => {
+      try { masterGain.disconnect(destStream); } catch (e) {}
+      const rawBlob = new Blob(masterTapeChunks, { type: "audio/webm" });
+      const arrBuf = await rawBlob.arrayBuffer();
+      const decoded = await audioCtx.decodeAudioData(arrBuf);
+      const wavBlob = audioBufferToWav(decoded, 24);
+      triggerBlobDownload(wavBlob, `EthnoReaper_EnVivo_${state.bpm}BPM_24bit.wav`);
+      showToast("✅ Grabación Master En Vivo (WAV 24-bit) descargada");
+    };
+
+    masterTapeRecorder.start();
+    isMasterTapeRecording = true;
+    if (btn) {
+      btn.textContent = "⏹ Parar y Guardar WAV";
+      btn.classList.add("active-rec");
+    }
+    showToast("🔴 Grabando todo el estudio en vivo (Bordones, Bases, Teclado y Pistas)...");
+  } catch (err) {
+    isMasterTapeRecording = false;
+    showToast("⚠ No se pudo iniciar la grabación Master en vivo.");
+  }
+}
+
+// Autoguardado de seguridad cada 15 segundos
+setInterval(() => {
+  try {
+    if (Array.isArray(state.tracks) && state.tracks.length > 0) {
+      const backup = {
+        savedAt: Date.now(),
+        bpm: state.bpm,
+        scale: state.scale,
+        baseTuning: state.baseTuning,
+        timeSignature: state.timeSignature,
+        tracks: state.tracks
+      };
+      localStorage.setItem("ethnoreaper_autosave_session", JSON.stringify(backup));
+    }
+  } catch (e) {}
+}, 15000);
+
+function restoreAutosaveIfAvailable() {
+  try {
+    const raw = localStorage.getItem("ethnoreaper_autosave_session");
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    const hasNotes = Array.isArray(data.tracks) && data.tracks.some(t => t.notes && t.notes.length > 0);
+    if (!hasNotes) return;
+
+    const minsAgo = Math.max(1, Math.round((Date.now() - data.savedAt) / 60000));
+    if (confirm(`🛟 Se encontró una sesión autoguardada (hace ${minsAgo} min, ${data.bpm} BPM). ¿Deseas restaurarla?`)) {
+      updateBpm(data.bpm || 105);
+      if (data.scale && SCALES_MAP[data.scale]) {
+        document.getElementById("scale-select").value = data.scale;
+        updateScale(data.scale);
+      }
+      if (data.baseTuning) {
+        document.getElementById("tuning-select").value = data.baseTuning;
+        updateBaseTuning(data.baseTuning);
+      }
+      state.tracks = data.tracks;
+      state.activeTrackId = state.tracks.id || null;
+      renderTracksTCP();
+      renderPianoRoll();
+      showToast("🛟 Sesión anterior restaurada con éxito");
+    }
+  } catch (e) {}
+}
+
+window.addEventListener("load", () => {
+  setTimeout(restoreAutosaveIfAvailable, 1200);
+});
