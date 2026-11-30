@@ -5433,6 +5433,7 @@ function renderProTunerUI() {
 
         <div style="position:relative; height:16px; background:#1d1916; border-radius:99px; margin:0.9rem auto 0.3rem; max-width:420px; border:1px solid var(--border-warm);">
           <div style="position:absolute; left:50%; top:0; bottom:0; width:3px; background:var(--sage-green); transform:translateX(-50%);"></div>
+          <div id="tuner-needle-dot" style="position:absolute; left:50%; top:2px; width:12px; height:12px; border-radius:50%; background:var(--amber-primary); transform:translateX(-50%); transition:left 0.06s;"></div>
           <span>-50 cents (Bajo)</span>
           <span style="color:var(--sage-green);">0 (Afinado)</span>
           <span>+50 cents (Alto)</span>
@@ -5945,3 +5946,259 @@ function restoreAutosaveIfAvailable() {
 window.addEventListener("load", () => {
   setTimeout(restoreAutosaveIfAvailable, 1200);
 });
+
+
+// ==========================================================================
+// MÓDULOS PRO FINALES (PARTE A): GUÍA, PRESETS MASTER, ESCENAS Y NATURALEZA
+// ==========================================================================
+function openFullUserGuideModal() {
+  document.getElementById("full-user-guide-modal")?.classList.remove("hidden");
+}
+
+function closeFullUserGuideModal() {
+  document.getElementById("full-user-guide-modal")?.classList.add("hidden");
+}
+
+// 1. PRESETS DE CADENA MASTER EN 1 CLIC
+function applyMasterChainPreset(presetKey) {
+  initAudioEngine();
+  const presets = {
+    tinydesk: { revSpace: "EstudioMadera", revMix: 18, delDiv: "off", delMix: 0, wah: 0, flanger: 0, echo: 8, tape: 22, shimmer: 0, label: "🎙 Tiny Desk Puro" },
+    canon: { revSpace: "Canon", revMix: 42, delDiv: "1/8d", delMix: 20, wah: 0, flanger: 0, echo: 28, tape: 15, shimmer: 12, label: "🏔 Valle & Cañón" },
+    cosmic: { revSpace: "TemploAndino", revMix: 48, delDiv: "1/4", delMix: 25, wah: 0, flanger: 18, echo: 32, tape: 30, shimmer: 38, label: "🌌 Ritual Cósmico 432 Hz" },
+    reset: { revSpace: "Sala", revMix: 0, delDiv: "off", delMix: 0, wah: 0, flanger: 0, echo: 0, tape: 0, shimmer: 0, label: "🔄 Bypass Limpio (0)" }
+  };
+
+  const p = presets[presetKey];
+  if (!p) return;
+
+  document.getElementById("fx-reverb-space").value = p.revSpace;
+  document.getElementById("fx-reverb-mix").value = p.revMix;
+  document.getElementById("fx-delay-div").value = p.delDiv;
+  document.getElementById("fx-delay-mix").value = p.delMix;
+  document.getElementById("fx-autowah-q").value = p.wah;
+  document.getElementById("fx-flanger-depth").value = p.flanger;
+  document.getElementById("fx-echo-mix").value = p.echo;
+  document.getElementById("fx-tape-drive").value = p.tape;
+  document.getElementById("fx-shimmer-mix").value = p.shimmer;
+
+  updateMasterFX();
+  showToast(`🎚 Cadena Master: ${p.label}`);
+}
+
+// 2. ESCENAS DE MEZCLA INSTANTÁNEA (SNAPSHOTS A / B / C)
+const mixerScenesStore = { 1: null, 2: null, 3: null };
+let activeMixerSceneNum = 1;
+
+function saveMixerScene(num) {
+  mixerScenesStore[num] = {
+    tracks: state.tracks.map(t => ({
+      id: t.id,
+      volume: t.volume,
+      pan: t.pan,
+      muted: t.muted,
+      solo: t.solo,
+      tempoMult: t.tempoMult || 1,
+      transpose: t.transpose || 0
+    })),
+    drones: typeof droneVoicesList !== "undefined" ? droneVoicesList.map(d => ({ id: d.id, active: d.active, volume: d.volume })) : []
+  };
+  activeMixerSceneNum = num;
+  const letter = num === 1 ? "A" : num === 2 ? "B" : "C";
+  showToast(`💾 Escena ${letter} guardada (Volúmenes, Mute/Solo y Bordones)`);
+}
+
+function saveCurrentActiveScene() {
+  saveMixerScene(activeMixerSceneNum);
+}
+
+function saveOrRecallMixerScene(num) {
+  activeMixerSceneNum = num;
+  const letter = num === 1 ? "A" : num === 2 ? "B" : "C";
+  const snap = mixerScenesStore[num];
+  if (!snap) {
+    saveMixerScene(num);
+    return;
+  }
+
+  snap.tracks.forEach(savedTr => {
+    const tr = state.tracks.find(t => t.id === savedTr.id);
+    if (tr) {
+      tr.volume = savedTr.volume;
+      tr.pan = savedTr.pan;
+      tr.muted = savedTr.muted;
+      tr.solo = savedTr.solo;
+      tr.tempoMult = savedTr.tempoMult;
+      tr.transpose = savedTr.transpose;
+    }
+  });
+
+  if (Array.isArray(snap.drones) && typeof droneVoicesList !== "undefined") {
+    snap.drones.forEach(savedDr => {
+      const dr = droneVoicesList.find(d => d.id === savedDr.id);
+      if (dr) {
+        dr.volume = savedDr.volume;
+        if (savedDr.active && !dr.active) startDroneVoiceEngine(dr.id);
+        if (!savedDr.active && dr.active) stopDroneVoiceEngine(dr.id);
+      }
+    });
+    renderDroneVoicesConsole();
+  }
+
+  refreshLiveAudioMuting();
+  renderTracksTCP();
+  renderPianoRoll();
+  showToast(`🎛 Escena ${letter} activada`);
+}
+
+// 3. GENERADOR PROCEDURAL DE PAISAJES SONOROS NATURALES (VIENTO / AGUA / FOGATA)
+let natureEnvNode = null;
+let natureEnvGain = null;
+let activeNaturePreset = "off";
+
+function renderNatureSoundscapeUI() {
+  const box = document.getElementById("nature-soundscape-box");
+  if (!box) return;
+
+  box.innerHTML = `
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+      <div>
+        <h4 style="color:var(--sage-green);">🌿 Paisaje Sonoro Natural (Atmósfera Orgánica 0 KB)</h4>
+        <span class="muted-text">Síntesis acústica de naturaleza para acompañar tus bordones e improvisaciones</span>
+      </div>
+      <div style="display:flex; gap:0.4rem; align-items:center; flex-wrap:wrap;">
+        <select id="nature-type-select" class="warm-select" onchange="setNatureSoundscape(this.value)">
+          <option value="off" ${activeNaturePreset === "off" ? "selected" : ""}>🔇 Apagado</option>
+          <option value="wind" ${activeNaturePreset === "wind" ? "selected" : ""}>🍃 Brisa del Valle del Elqui</option>
+          <option value="water" ${activeNaturePreset === "water" ? "selected" : ""}>💧 Vertiente / Arroyo Andino</option>
+          <option value="fire" ${activeNaturePreset === "fire" ? "selected" : ""}>🔥 Fogata Ceremonial Nocturna</option>
+        </select>
+        <label class="small-label">Nivel:
+          <input type="range" id="nature-vol-slider" min="0.02" max="0.45" step="0.02" value="0.14" oninput="if(natureEnvGain && audioCtx) natureEnvGain.gain.setTargetAtTime(Number(this.value), audioCtx.currentTime, 0.08);" style="width:75px; accent-color:var(--sage-green);" />
+        </label>
+      </div>
+    </div>
+  `;
+}
+
+function setNatureSoundscape(type) {
+  activeNaturePreset = type;
+  if (natureEnvNode) {
+    try { natureEnvNode.stop(); natureEnvNode.disconnect(); } catch (e) {}
+    natureEnvNode = null;
+  }
+  if (type === "off") {
+    showToast("🔇 Paisaje natural apagado");
+    return;
+  }
+
+  initAudioEngine();
+  const sr = audioCtx.sampleRate;
+  const len = sr * 4;
+  const buf = audioCtx.createBuffer(2, len, sr);
+
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buf.getChannelData(ch);
+    let b0 = 0, b1 = 0, b2 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.997 * b0 + white * 0.029;
+      b1 = 0.985 * b1 + white * 0.032;
+      b2 = 0.950 * b2 + white * 0.048;
+      let sample = b0 + b1 + b2 + white * 0.02;
+
+      if (type === "fire" && Math.random() > 0.9985) {
+        sample += (Math.random() * 2 - 1) * 1.8; // Chisporroteo suave de leña
+      }
+      data[i] = sample * 0.35;
+    }
+  }
+
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+
+  const filter = audioCtx.createBiquadFilter();
+  if (type === "wind") {
+    filter.type = "bandpass";
+    filter.frequency.value = 380;
+    filter.Q.value = 2.2;
+  } else if (type === "water") {
+    filter.type = "bandpass";
+    filter.frequency.value = 1100;
+    filter.Q.value = 0.9;
+  } else {
+    filter.type = "lowpass";
+    filter.frequency.value = 850;
+  }
+
+  natureEnvGain = audioCtx.createGain();
+  natureEnvGain.gain.value = Number(document.getElementById("nature-vol-slider")?.value || 0.14);
+
+  src.connect(filter);
+  filter.connect(natureEnvGain);
+  natureEnvGain.connect(autoWahFilter);
+  src.start();
+
+  natureEnvNode = src;
+  showToast(`🌿 Paisaje natural activo: ${type === "wind" ? "Brisa del Valle" : type === "water" ? "Arroyo Andino" : "Fogata Nocturna"}`);
+}
+
+// ==========================================================================
+// MÓDULOS PRO FINALES (PARTE B): WAKE LOCK MÓVIL Y CARGA DIFERIDA (LAZY)
+// ==========================================================================
+let screenWakeLock = null;
+
+async function keepScreenAwakeForMusicians() {
+  try {
+    if ("wakeLock" in navigator && !screenWakeLock) {
+      screenWakeLock = await navigator.wakeLock.request("screen");
+      screenWakeLock.addEventListener("release", () => { screenWakeLock = null; });
+    }
+  } catch (e) {}
+}
+
+document.addEventListener("pointerdown", keepScreenAwakeForMusicians, { passive: true });
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") keepScreenAwakeForMusicians();
+});
+
+// Carga diferida (Lazy Loading) de codificadores MP3 y FLAC solo al abrir Exportar
+let codecsLoadedPromise = null;
+
+function ensureExportCodecsLoaded() {
+  if (codecsLoadedPromise) return codecsLoadedPromise;
+
+  const loadScript = (src) => new Promise((resolve) => {
+    const s = document.createElement("script");
+    s.src = src;
+    s.async = true;
+    s.onload = () => resolve(true);
+    s.onerror = () => resolve(false);
+    document.head.appendChild(s);
+  });
+
+const lameUrl = ["https:/", "cdn.jsdelivr.net", "npm", "lamejs@1.2.1", "lame.min.js"].join("/");
+const flacUrl = ["https:/", "cdn.jsdelivr.net", "npm", "libflacjs@5.4.0", "dist", "libflac.min.js"].join("/");
+
+  codecsLoadedPromise = Promise.all([
+    typeof lamejs !== "undefined" ? Promise.resolve(true) : loadScript(lameUrl),
+    typeof Flac !== "undefined" ? Promise.resolve(true) : loadScript(flacUrl)
+  ]);
+
+  return codecsLoadedPromise;
+}
+
+// Sobrescribir openExportModal para precargar MP3/FLAC en segundo plano solo cuando se abre
+const _origOpenExportModal = openExportModal;
+openExportModal = function () {
+  ensureExportCodecsLoaded();
+  _origOpenExportModal();
+};
+
+// Conectar Paisaje Natural al abrir la pestaña de Bordones
+const _origRenderDroneVoicesConsole = renderDroneVoicesConsole;
+renderDroneVoicesConsole = function () {
+  _origRenderDroneVoicesConsole();
+  renderNatureSoundscapeUI();
+};

@@ -10,8 +10,6 @@
 <link rel="stylesheet" href="styles.css?v=4" />
 <link rel="manifest" href="manifest.json" />
 <meta name="theme-color" content="#e88d38" />
-<script src="https://unpkg.com" defer></script>
-<script src="https://cloudflare.com" defer></script>
 </head>
 <body>
   <header class="top-navbar">
@@ -94,26 +92,17 @@
       </div>
 <div id="instruments-grid" class="instruments-grid" style="height: 310px; max-height: 310px; overflow-y: scroll; background: #1d1916; border: 1px solid #3f342c; border-radius: 12px; padding: 1rem;"></div>
     </section>
-    <section class="jam-guide-section">
-      <h3 data-i18n="guide_title">Guía Rápida: Jam Room en 3 Pasos</h3>
-      <div class="guide-cards">
-        <div class="guide-card">
-          <span class="step-num">01</span>
-          <h4 data-i18n="guide_step1_title">Configura la Sala y Escala</h4>
-          <p data-i18n="guide_step1_desc">Define el BPM, activa el metrónomo (Tecla C) y selecciona tu escala étnica o microtonal en la barra superior.</p>
-        </div>
-        <div class="guide-card">
-          <span class="step-num">02</span>
-          <h4 data-i18n="guide_step2_title">Graba Audio Multipista</h4>
-          <p data-i18n="guide_step2_desc">Dibuja en el Piano Roll, toca con el teclado del PC, sube pistas o graba tu micrófono estilo Tiny Desk en tiempo real.</p>
-        </div>
-        <div class="guide-card">
-          <span class="step-num">03</span>
-          <h4 data-i18n="guide_step3_title">Mezcla, Masteriza y Exporta</h4>
-          <p data-i18n="guide_step3_desc">Ajusta Pan, Solo/Mute, aplica Auto-Wah, Flanger o Reverb de Convolución con limitador master -0.3 dBFS y descarga tu WAV.</p>
-        </div>
-      </div>
+    <section class="jam-guide-section" style="text-align:center; background:linear-gradient(135deg, var(--bg-panel), #261e17); border:1px solid var(--amber-primary); border-radius:12px; padding:1.5rem; margin-top:1.5rem;">
+      <span class="hero-pill">MANUAL INTERACTIVO • GLOSARIO DE ESTUDIO</span>
+      <h2 style="color:var(--amber-primary); margin:0.5rem 0;">📖 Guía Completa de EthnoReaper Studio</h2>
+      <p class="muted-text" style="max-width:620px; margin:0 auto 1rem;">
+        Domina cada herramienta del estudio orgánico: Cinta Multipista, Bordones Multi-Instrumento, Tarareo a Pista, Afinador Organológico, Looper Acústico y todos los símbolos de consola.
+      </p>
+      <button class="btn-primary-warm" onclick="openFullUserGuideModal()" style="font-size:0.95rem; padding:0.65rem 1.4rem;">
+        ✨ Abrir Guía Completa y Diccionario de Símbolos
+      </button>
     </section>
+
   </main>
 
   <main id="view-studio" class="view-section">
@@ -255,6 +244,14 @@
           <button class="btn-primary-warm btn-xs" onclick="addNewTrack()">+ Pista</button>
         </div>
 
+        <div style="display:flex; gap:0.3rem; align-items:center; margin-bottom:0.45rem; flex-wrap:wrap;">
+  <span class="small-label">Escenas:</span>
+  <button class="btn-xs btn-secondary-warm" onclick="saveOrRecallMixerScene(1)" oncontextmenu="event.preventDefault(); saveMixerScene(1);" title="Clic: Cargar Escena A | Clic derecho: Guardar">A</button>
+  <button class="btn-xs btn-secondary-warm" onclick="saveOrRecallMixerScene(2)" oncontextmenu="event.preventDefault(); saveMixerScene(2);" title="Clic: Cargar Escena B | Clic derecho: Guardar">B</button>
+  <button class="btn-xs btn-secondary-warm" onclick="saveOrRecallMixerScene(3)" oncontextmenu="event.preventDefault(); saveMixerScene(3);" title="Clic: Cargar Escena C | Clic derecho: Guardar">C</button>
+  <button class="btn-xs btn-primary-warm" onclick="saveCurrentActiveScene()" title="Guardar mezcla actual en la escena activa">💾 Guardar</button>
+</div>
+
         <div id="tracks-list" class="tracks-list"></div>
 
         <div class="mic-recorder-box">
@@ -353,6 +350,8 @@
     <div id="drone-voices-container" style="display:flex; flex-direction:column; gap:0.75rem;"></div>
   </div>
 
+  <div id="nature-soundscape-box" class="tape-lane-card" style="margin-top:0.85rem;"></div>
+
   <!-- PESTAÑA 3: AFINADOR PRO MULTI-INSTRUMENTO (SE LLENARÁ EN FASE 3) -->
   <div id="tab-tuner" class="editor-tab-content" style="padding:1rem; overflow-y:auto;">
     <div id="pro-tuner-container"></div>
@@ -384,6 +383,13 @@
         <div class="panel-header-row">
           <h3>🎚 FX Rack &amp; Master</h3>
           <span class="mono-badge">-0.3 dBFS Limiter</span>
+        <div style="display:flex; gap:0.3rem; flex-wrap:wrap; margin-bottom:0.2rem;">
+        <button class="btn-xs btn-secondary-warm" onclick="applyMasterChainPreset('tinydesk')" title="Sala madera cálida">🎙 Tiny Desk</button>
+        <button class="btn-xs btn-secondary-warm" onclick="applyMasterChainPreset('canon')" title="Reverb amplia y eco">🏔 Cañón</button>
+        <button class="btn-xs btn-secondary-warm" onclick="applyMasterChainPreset('cosmic')" title="Shimmer + Cinta">🌌 432Hz</button>
+        <button class="btn-xs btn-danger" onclick="applyMasterChainPreset('reset')" title="Dejar todo en 0">🔄 0</button>
+      </div>
+
         </div>
 
         <!-- MÓDULO 1: REVERB -->
@@ -861,8 +867,6 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="https://jsdelivr.net" defer></script>
-  <script src="https://jsdelivr.net" defer></script>
   <script src="script.js" defer></script>
 
 <!-- MODAL 1: COMPARTIR MI SESIÓN ABIERTA -->
@@ -897,6 +901,58 @@
 
     <div id="community-tab-content" class="form-stack">
       <p class="muted-text">Cargando espacio común...</p>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL GUÍA COMPLETA Y GLOSARIO DE SÍMBOLOS -->
+<div id="full-user-guide-modal" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width: 860px; max-height: 90vh; overflow-y: auto; border: 1px solid var(--amber-primary);">
+    <div class="modal-header" style="border-bottom: 1px solid var(--border-warm); padding-bottom: 0.7rem;">
+      <div>
+        <span class="hero-pill">MANUAL DE ESTUDIO ORGÁNICO</span>
+        <h2 style="color:var(--amber-primary); margin-top:0.3rem;">📖 Guía Completa — EthnoReaper Studio</h2>
+      </div>
+      <button class="btn-icon" onclick="closeFullUserGuideModal()">✕</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:0.8rem; margin-top:1rem;">
+      <div class="tape-lane-card active-lane">
+        <h4 style="color:var(--amber-primary);">🎚 1. Cinta Multipista de Estudio</h4>
+        <p class="muted-text" style="font-size:0.82rem;">Cada pista es un canal independiente. Puedes cambiar su <strong>Instrumento original</strong>, multiplicar su <strong>Tempo (0.5x a 2.0x)</strong>, transponer <strong>Tono (st)</strong> y ajustar su <strong>Frecuencia Fina (cents)</strong> sin afectar el resto.</p>
+      </div>
+      <div class="tape-lane-card active-lane">
+        <h4 style="color:var(--amber-primary);">🌬 2. Bordones y Naturaleza</h4>
+        <p class="muted-text" style="font-size:0.82rem;">Enciende múltiples bordones simultáneos con <strong>cualquier instrumento</strong> de la app, elige intervalos (5ª, 4ª, 8ª), desafinación en cents, pulso rítmico y suma <strong>Paisajes Naturales</strong> (Viento, Agua, Fogata).</p>
+      </div>
+      <div class="tape-lane-card active-lane">
+        <h4 style="color:var(--amber-primary);">🎤 3. Tarareo → Pista Oficial</h4>
+        <p class="muted-text" style="font-size:0.82rem;">Canta o silba tu melodía y pulsa <strong>⏹ Parar</strong>. Escucha la toma limpia con <strong>▶ Escuchar</strong> y decide si la integras al estudio con <strong>✅ Aceptar como Pista</strong> o la descartas.</p>
+      </div>
+      <div class="tape-lane-card active-lane">
+        <h4 style="color:var(--amber-primary);">🎯 4. Afinador Pro Organológico</h4>
+        <p class="muted-text" style="font-size:0.82rem;">Calibra instrumentos de <strong>Cordófonos, Aerófonos, Membranófonos, Idiófonos y Electrófonos</strong> sincronizados a la afinación maestra (432 Hz, 110 Hz, 440 Hz) o escucha los tonos guía.</p>
+      </div>
+    </div>
+
+    <h3 style="color:var(--amber-primary); margin:1.2rem 0 0.6rem;">🔣 Diccionario Completo de Símbolos e Íconos de la App</h3>
+    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:0.5rem; font-size:0.8rem;">
+      <div class="fs-item"><span><strong>▶ / ⏸ / ⏹</strong></span><span class="muted-text">Play, Pausa y Stop maestro</span></div>
+      <div class="fs-item"><span><strong>⏺ / 📼</strong></span><span class="muted-text">Grabar notas MIDI / Grabar Mezcla En Vivo WAV</span></div>
+      <div class="fs-item"><span><strong>🔁</strong></span><span class="muted-text">Activar Loop continuo / Pedalera Looper</span></div>
+      <div class="fs-item"><span><strong>⏱ Click</strong></span><span class="muted-text">Metrónomo acústico sincronizado al BPM</span></div>
+      <div class="fs-item"><span><strong>M / S / FX</strong></span><span class="muted-text">Mute (Silenciar), Solo (Aislar) y Efectos de canal</span></div>
+      <div class="fs-item"><span><strong>🔒 / 🧬</strong></span><span class="muted-text">Instrumento Sellado / Crear Variante propia</span></div>
+      <div class="fs-item"><span><strong>🌍 / 📤</strong></span><span class="muted-text">Sesiones Abiertas / Compartir mi Sesión</span></div>
+      <div class="fs-item"><span><strong>🔊 / ✏️ / 🎙</strong></span><span class="muted-text">Audicionar raíz / Editar / Grabar muestras</span></div>
+      <div class="fs-item"><span><strong>🌿 / ↩ / 🗑</strong></span><span class="muted-text">Humanizar dinámica / Deshacer (Ctrl+Z) / Limpiar</span></div>
+      <div class="fs-item"><span><strong>⚡ / 📂 / 💾</strong></span><span class="muted-text">Redoble en vivo / Importar / Guardar Proyecto</span></div>
+      <div class="fs-item"><span><strong>A / B / C</strong></span><span class="muted-text">Escenas instantáneas de mezcla (Snapshots)</span></div>
+      <div class="fs-item"><span><strong>🏔 / 📼 / ✨</strong></span><span class="muted-text">Eco Espacial, Cinta Analógica y Shimmer +1 Oct</span></div>
+    </div>
+
+    <div style="text-align:right; margin-top:1.2rem;">
+      <button class="btn-primary-warm" onclick="closeFullUserGuideModal(); switchView('studio');">🎹 Ir al Estudio DAW</button>
     </div>
   </div>
 </div>

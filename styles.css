@@ -723,3 +723,19 @@ button, select, input[type="range"], .pc-key-btn, .style-preset-btn {
 #master-spectrum-canvas {
   height: 44px !important;
 }
+
+/* RESPUESTA TÁCTIL INSTANTÁNEA Y FLUIDEZ EN TELÉFONOS */
+button, select, input[type="range"], .pc-key-btn, .style-preset-btn, .editor-tab {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 860px) {
+  .daw-workspace-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .pc-key-btn {
+    padding: 0.75rem 0.4rem !important;
+    font-size: 0.85rem !important;
+  }
+}
