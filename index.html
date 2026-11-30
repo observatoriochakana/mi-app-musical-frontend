@@ -168,17 +168,19 @@
     </section>
 
     <section class="studio-context-strip">
-      <div class="strip-group">
-              <div class="strip-group">
-        <label>Estilo Musical:</label>
-        <div style="display:flex; gap:0.35rem; align-items:center;">
-          <button class="btn-secondary-warm btn-xs" onclick="cycleMusicalStyle(-1)" title="Estilo anterior">⬅</button>
-          <select id="studio-style-select" class="warm-select" onchange="applyMusicalStyle(this.value)">
-            <option value="">-- Elegir Estilo (50) --</option>
-          </select>
-          <button class="btn-secondary-warm btn-xs" onclick="cycleMusicalStyle(1)" title="Siguiente estilo">➡</button>
-        </div>
-            </div>
+          <div class="strip-group">
+      <label for="studio-style-select">Estilo / Ritmo:</label>
+      <div style="display:flex; gap:0.35rem; align-items:center; flex-wrap:wrap;">
+        <button class="btn-secondary-warm btn-xs" onclick="cycleMusicalStyle(-1)" title="Estilo anterior">◀</button>
+        <select id="studio-style-select" class="warm-select" onchange="previewSelectedStyleInfo(this.value)">
+          <option value="">-- Elegir Estilo (50) --</option>
+        </select>
+        <button class="btn-secondary-warm btn-xs" onclick="cycleMusicalStyle(1)" title="Siguiente estilo">▶</button>
+        <button id="btn-audition-studio-style" class="btn-xs btn-secondary-warm" onclick="toggleAuditionStudioStyle()" title="Escuchar estilo sin borrar tus pistas">🔊 Escuchar</button>
+        <button class="btn-xs btn-primary-warm" onclick="insertSelectedStyleToProject(false)" title="Agregar pistas de este estilo al proyecto actual">+ Sumar al Proyecto</button>
+        <button class="btn-xs btn-secondary-warm" onclick="insertSelectedStyleToProject(true)" title="Reemplazar proyecto con este estilo">Cargar Solo Este</button>
+      </div>
+    </div>
 
       <div class="strip-group">
         <label>Escala / Microtonalidad:</label>
@@ -276,110 +278,105 @@
       </aside>
 
       <section class="editor-center">
+  <div class="editor-tabs">
+    <button class="editor-tab active" data-tab="multitrack" onclick="switchEditorTab('multitrack')">🎚 Cinta Multipista &amp; Pistas</button>
+    <button class="editor-tab" data-tab="drones" onclick="switchEditorTab('drones')">🌬 Módulo Bordón Multi-Instrumento</button>
+    <button class="editor-tab" data-tab="tuner" onclick="switchEditorTab('tuner')">🎯 Afinador Pro</button>
+    <button class="editor-tab" data-tab="livepads" onclick="switchEditorTab('livepads')">🥁 Pads &amp; Percusión en Vivo</button>
+  </div>
 
-     <div class="editor-tabs">
-       <button class="editor-tab active" data-tab="pianoroll" onclick="switchEditorTab('pianoroll')">🎹 Piano Roll &amp; Secuenciador</button>
-       <button class="editor-tab" data-tab="livepads" onclick="switchEditorTab('livepads')">🎛 Modo Escenario (Live Pads)</button>
-     </div>
+  <!-- PESTAÑA 1: CINTA MULTIPISTA DE ESTUDIO (SIN PIANO ROLL) -->
+  <div id="tab-multitrack" class="editor-tab-content active">
+    <div class="pianoroll-toolbar">
+      <div class="octave-controls">
+        <button class="btn-secondary-warm btn-xs" onclick="changeOctave(-1)">- Octava</button>
+        <span id="octave-label" class="mono-badge">Octava Base: C3</span>
+        <button class="btn-secondary-warm btn-xs" onclick="changeOctave(1)">+ Octava</button>
+        <button class="btn-secondary-warm btn-xs" onclick="undoLastTrackChange()" title="Deshacer último cambio (Ctrl + Z)">↩ Deshacer</button>
+      </div>
 
+      <!-- CONTROLES DE TARAREO -> PISTA OFICIAL -->
+      <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+        <select id="hum-octave-shift" class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.75rem;" title="Octava del tarareo">
+          <option value="0">Octava Original</option>
+          <option value="-12">-1 Octava (Grave)</option>
+          <option value="12">+1 Octava (Aguda)</option>
+        </select>
+        <select id="hum-harmonizer" class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.75rem;" title="Armonización automática">
+          <option value="none">Sin Armonía</option>
+          <option value="third">+ 3ª de Escala</option>
+          <option value="fifth">+ 5ª Justa</option>
+        </select>
+        <label class="checkbox-inline" style="font-size:0.74rem;">
+          <input type="checkbox" id="hum-clean-vibrato" checked /> Limpiar vibrato
+        </label>
+        <button id="btn-hum-to-midi" class="btn-secondary-warm btn-xs" onclick="toggleHumToMidi()">🎤 Tararear → Pista</button>
+        <button id="btn-hum-stop" class="btn-danger btn-xs" onclick="stopHumToMidi()" disabled>⏹ Parar</button>
 
-
-        <div id="tab-pianoroll" class="editor-tab-content active">
-          <div class="pianoroll-toolbar">
-            <div class="octave-controls">
-              <button class="btn-secondary-warm btn-xs" onclick="changeOctave(-1)">⬅ Octava</button>
-              <span id="octave-label" class="mono-badge">Octava Base: C3</span>
-              <button class="btn-secondary-warm btn-xs" onclick="changeOctave(1)">Octava ➡</button>
-            </div>
-            <span class="hint-text">Doble clic: crear nota • Clic derecho/Simple: borrar • Teclado PC (A-L): tocar en vivo</span>
-                        <div style="display:flex; gap:0.4rem;">
-              <button class="btn-primary-warm btn-xs" onclick="generateGrooveForCurrentTracks(true)" title="Generar nueva variación rítmica y melódica">🎲 Nuevo Groove</button>
-              <button id="btn-hum-to-midi" class="btn-secondary-warm btn-xs" onclick="toggleHumToMidi()">🎤 Tararear → MIDI</button>
-              <button id="btn-hum-stop" class="btn-danger btn-xs" onclick="stopHumToMidi()" disabled>⏹ Parar</button>
-              <div id="hum-review-bar" class="hidden" style="align-items:center; gap:0.4rem; background:var(--bg-card); padding:0.25rem 0.6rem; border-radius:6px; border:1px solid var(--amber-primary);">
-                <span id="hum-review-label" class="mono-badge">🎶 Toma lista</span>
-                <button id="btn-hum-preview" class="btn-xs btn-secondary-warm" onclick="togglePreviewHumTake()">▶ Escuchar</button>
-                <button class="btn-xs btn-primary-warm" onclick="promoteHumTakeToNewTrack()">+ Subir como Pista</button>
-                <button class="btn-xs btn-danger" onclick="discardHumTake()">🗑 Eliminar</button>
-              </div>
-              <button class="btn-secondary-warm btn-xs" onclick="undoLastTrackChange()" title="Deshacer último cambio (Ctrl + Z)">↩ Deshacer</button>
-              <button id="btn-ghost-notes" class="btn-secondary-warm btn-xs" onclick="toggleGhostNotes()" title="Ver notas de otras pistas en gris detrás de la pista activa">👻 Fantasma: ON</button>
-              <button class="btn-secondary-warm btn-xs" onclick="humanizeActiveTrack()" title="Aplicar micro-variación orgánica de tiempo y dinámica">🌿 Humanizar</button>
-              <button class="btn-danger btn-xs" onclick="clearActiveTrackNotes()">🗑 Limpiar Pista</button>
-            </div>
-                      <!-- PANEL DE OPCIONES TARAREO / SILBIDO -> MIDI -->
-          <div id="hum-options-bar" style="display:flex; flex-wrap:wrap; align-items:center; gap:0.55rem; padding:0.45rem 0.9rem; background:#191512; border-bottom:1px solid var(--border-warm); font-size:0.76rem;">
-            <strong style="color:var(--amber-primary);">🎤 Opciones Tarareo:</strong>
-
-            <label class="checkbox-inline" title="Cuenta 4 pulsos de metrónomo antes de grabar">
-              <input type="checkbox" id="hum-precount" checked /> Pre-cuenta (4 clics)
-            </label>
-
-            <label class="checkbox-inline" title="Reproduce las demás pistas mientras tarareas">
-              <input type="checkbox" id="hum-play-backing" checked /> Escuchar base
-            </label>
-
-            <select id="hum-rec-mode" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.75rem;" title="Modo de grabación">
-              <option value="replace" selected>Modo: Reemplazar</option>
-              <option value="overdub">Modo: Sumar (Overdub)</option>
-            </select>
-
-            <select id="hum-octave-shift" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.75rem;" title="Transponer octava al grabar">
-              <option value="-12">-1 Octava (Bajo)</option>
-              <option value="0" selected>Octava: Original</option>
-              <option value="12">+1 Octava (Quena/Flauta)</option>
-              <option value="24">+2 Octavas (Agudo)</option>
-            </select>
-
-            <select id="hum-sensitivity" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.75rem;" title="Sensibilidad del micrófono">
-              <option value="0.010">Mic: Alta Sensibilidad</option>
-              <option value="0.018" selected>Mic: Normal</option>
-              <option value="0.035">Mic: Ambiente Ruidoso</option>
-            </select>
-
-            <select id="hum-harmonizer" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.75rem;" title="Armonizar automáticamente dentro de la escala activa">
-              <option value="none" selected>Armonía: Solo Melodía</option>
-              <option value="third">Armonía: Dúo +3ª (Zampoñas)</option>
-              <option value="fifth">Armonía: +5ª Justa (Ritual)</option>
-            </select>
-
-            <label class="checkbox-inline" title="Filtra micro-notas accidentales de vibrato">
-              <input type="checkbox" id="hum-clean-vibrato" checked /> Limpiar vibrato
-            </label>
-          </div>
-
-          </div>
-
-          <div class="pianoroll-scroll-wrapper">
-            <div id="konva-pianoroll"></div>
-          </div>
-
-          <div class="virtual-keyboard-strip">
-            <div class="adsr-mini-controls">
-              <span>ADSR Activo:</span>
-              <label>A <input type="range" id="adsr-a" min="0.002" max="0.5" step="0.005" value="0.01" oninput="updateTrackADSR()"></label>
-              <label>D <input type="range" id="adsr-d" min="0.05" max="1.0" step="0.01" value="0.3" oninput="updateTrackADSR()"></label>
-              <label>S <input type="range" id="adsr-s" min="0" max="1" step="0.05" value="0.6" oninput="updateTrackADSR()"></label>
-              <label>R <input type="range" id="adsr-r" min="0.05" max="1.5" step="0.05" value="0.3" oninput="updateTrackADSR()"></label>
-            </div>
-            <div id="pc-keys-visual" class="pc-keys-row"></div>
-          </div>
+        <div id="hum-review-bar" class="hidden" style="align-items:center; gap:0.4rem; background:var(--bg-card); padding:0.25rem 0.6rem; border-radius:6px; border:1px solid var(--amber-primary);">
+          <span id="hum-review-label" class="mono-badge">🎶 Toma lista</span>
+          <button id="btn-hum-preview" class="btn-xs btn-secondary-warm" onclick="togglePreviewHumTake()">▶ Escuchar</button>
+          <button class="btn-xs btn-primary-warm" onclick="promoteHumTakeToNewTrack()">✅ Aceptar como Pista</button>
+          <button class="btn-xs btn-danger" onclick="discardHumTake()">🗑 Descartar</button>
         </div>
+      </div>
+    </div>
 
-             <div id="tab-livepads" class="editor-tab-content" style="padding: 1rem;">
-       <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.8rem;">
-         <div>
-           <h4 style="color:var(--amber-primary);">🎛 Mesa de Interpretación en Vivo (Pads Táctiles)</h4>
-           <p class="muted-text small-text">Toca notas de la escala activa en tiempo real o activa/silencia tus pistas al vuelo.</p>
-         </div>
-         <button class="btn-primary-warm btn-xs" onclick="generateGrooveForCurrentTracks(true)">🎲 Nuevo Groove en Vivo</button>
+    <!-- ÁREA DE CINTA MULTIPISTA INTERACTIVA -->
+    <div id="multitrack-lane-container" class="pianoroll-scroll-wrapper" style="padding: 1rem; display:flex; flex-direction:column; gap:0.75rem;">
+      <p class="muted-text">Cargando cinta multipista...</p>
+    </div>
+
+    <!-- TECLADO PC EN VIVO + ADSR -->
+    <div class="virtual-keyboard-strip">
+      <div class="adsr-mini-controls">
+        <span><strong>Envolvente ADSR (Pista Activa):</strong></span>
+        <label>Attack <input type="range" id="adsr-a" min="0.002" max="0.5" step="0.005" value="0.01" oninput="updateTrackADSR()" /></label>
+        <label>Decay <input type="range" id="adsr-d" min="0.05" max="1.2" step="0.02" value="0.3" oninput="updateTrackADSR()" /></label>
+        <label>Sustain <input type="range" id="adsr-s" min="0.05" max="1.0" step="0.05" value="0.6" oninput="updateTrackADSR()" /></label>
+        <label>Release <input type="range" id="adsr-r" min="0.05" max="1.5" step="0.05" value="0.35" oninput="updateTrackADSR()" /></label>
+      </div>
+      <div id="pc-keys-visual" class="pc-keys-row"></div>
+    </div>
+  </div>
+
+  <!-- PESTAÑA 2: MÓDULO BORDÓN MULTI-INSTRUMENTO (SE LLENARÁ EN FASE 2) -->
+  <div id="tab-drones" class="editor-tab-content" style="padding:1rem; overflow-y:auto;">
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.8rem;">
+      <div>
+        <h3 style="color:var(--amber-primary);">🌬 Consola de Bordones Multi-Instrumento</h3>
+        <p class="muted-text">Combina varios bordones independientes con cualquier instrumento del catálogo, armonía, frecuencia y efectos.</p>
+      </div>
+      <button class="btn-primary-warm btn-sm" onclick="addDroneVoiceCard()">+ Añadir Bordón Independiente</button>
+    </div>
+    <div id="drone-voices-container" style="display:flex; flex-direction:column; gap:0.75rem;"></div>
+  </div>
+
+  <!-- PESTAÑA 3: AFINADOR PRO MULTI-INSTRUMENTO (SE LLENARÁ EN FASE 3) -->
+  <div id="tab-tuner" class="editor-tab-content" style="padding:1rem; overflow-y:auto;">
+    <div id="pro-tuner-container"></div>
+  </div>
+
+  <!-- PESTAÑA 4: PADS & PERCUSIÓN EN VIVO -->
+     <!-- PESTAÑA 4: PERCUSIONISTA VIRTUAL, LOOPER ACÚSTICO Y PADS EN VIVO -->
+     <div id="tab-livepads" class="editor-tab-content" style="padding:1rem; overflow-y:auto; gap:1rem;">
+       <!-- 1. PERCUSIONISTA VIRTUAL EN VIVO -->
+       <div id="virtual-drummer-box" class="tape-lane-card active-lane"></div>
+
+       <!-- 2. PEDALERA LIVE LOOPER ACÚSTICO -->
+       <div id="acoustic-looper-box" class="tape-lane-card"></div>
+
+       <!-- 3. PADS MELÓDICOS Y CONTROL DE PISTAS -->
+       <div class="tape-lane-card">
+         <h4 style="color:var(--amber-primary); margin-bottom:0.5rem;">🎹 Pads Melódicos Afinados a la Escala Activa</h4>
+         <div id="live-pads-notes-grid" class="styles-mini-grid" style="max-height:none; margin-bottom:0.8rem;"></div>
+         <h4 style="color:var(--amber-primary); margin-bottom:0.5rem;">🎚 Silenciar / Activar Pistas en Vivo</h4>
+         <div id="live-pads-tracks-grid" class="styles-mini-grid" style="max-height:none;"></div>
        </div>
-       <div id="live-pads-notes-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(82px, 1fr)); gap:0.55rem; margin-bottom:1.1rem;"></div>
-       <h5 style="color:var(--text-muted); margin-bottom:0.5rem;">🎚 Lanzador / Mute Rápido de Pistas</h5>
-       <div id="live-pads-tracks-grid" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap:0.55rem;"></div>
      </div>
 
-      </section>
+</section>
+
 
       <!-- COLUMNA DERECHA: FX RACK & MASTER -->
       <aside class="fx-rack-panel">
@@ -863,7 +860,6 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <script src="https://unpkg.com" defer></script>
   <script src="https://jsdelivr.net" defer></script>
   <script src="https://jsdelivr.net" defer></script>
   <script src="script.js" defer></script>

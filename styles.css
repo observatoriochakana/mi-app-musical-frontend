@@ -642,3 +642,44 @@ box-shadow: 0 6px 18px rgba(0,0,0,0.5); font-size: 0.85rem;
 .hidden {
   display: none !important;
 }
+
+#hum-review-bar:not(.hidden) {
+  display: flex;
+}
+
+.tape-lane-card {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-warm);
+  border-left: 4px solid var(--amber-primary);
+  border-radius: 8px;
+  padding: 0.75rem 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.tape-lane-card.active-lane {
+  background: var(--bg-card);
+  border-color: var(--amber-primary);
+}
+
+.tape-lane-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.tape-activity-bar {
+  height: 18px;
+  background: #110e0c;
+  border: 1px solid var(--border-warm);
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+}
