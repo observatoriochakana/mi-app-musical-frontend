@@ -987,7 +987,34 @@ function playMetronomeClick(isAccent) {
   osc.stop(audioCtx.currentTime + 0.06);
 }
 
+function updateTotalStepsFromLongestTrack() {
+  const stepSec = 60 / state.bpm / 4;
+  let maxSec = 64 * stepSec; // Mínimo base de 4 compases
+
+  state.importedAudioTracks.forEach(item => {
+    if (item.audioEl && isFinite(item.audioEl.duration) && item.audioEl.duration > maxSec) {
+      maxSec = item.audioEl.duration;
+    }
+  });
+
+  state.micClips.forEach(clip => {
+    if (clip.audioEl && isFinite(clip.audioEl.duration) && clip.audioEl.duration > maxSec) {
+      maxSec = clip.audioEl.duration;
+    }
+  });
+
+  state.tracks.forEach(tr => {
+    if (Array.isArray(tr.notes) && tr.notes.length > 0) {
+      const lastStep = Math.max(...tr.notes.map(n => (n.step || 0) + (n.len || 1)));
+      if (lastStep * stepSec > maxSec) maxSec = lastStep * stepSec;
+    }
+  });
+
+  state.totalSteps = Math.max(64, Math.ceil(maxSec / stepSec));
+}
+
 function startSequencerLoop() {
+  updateTotalStepsFromLongestTrack();
   clearInterval(schedulerTimer);
   const stepDurationMs = (60 / state.bpm / 4) * 1000;
 
@@ -2011,6 +2038,7 @@ let micMaxSeconds = 180;
 let micElapsedSeconds = 0;
 let micAlertsTriggered = { p20: false, p10: false, p5: false, p1: false };
 let currentMicTakePrefix = "🎤 Voz";
+let currentMicMarkers = [];
 
 async function checkDeviceMemoryForRecording() {
   const mins = Number(document.getElementById("mic-modal-max-minutes")?.value ?? document.getElementById("mic-max-minutes")?.value ?? 3);
@@ -2043,18 +2071,70 @@ async function checkDeviceMemoryForRecording() {
   return true;
 }
 
+let micPreviewStream = null;
+let micPreviewRaf = null;
+
+async function startMicPreviewMeter() {
+  stopMicPreviewMeter();
+  try {
+    initAudioEngine();
+    micPreviewStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const src = audioCtx.createMediaStreamSource(micPreviewStream);
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    src.connect(analyser);
+
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    const tick = () => {
+      if (!micPreviewStream) return;
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / data.length);
+      const pct = Math.min(100, Math.round(rms * 360));
+
+      const fillSetup = document.getElementById("mic-setup-meter-fill");
+      const labelSetup = document.getElementById("mic-setup-db-label");
+      const fillLive = document.getElementById("mic-live-meter-fill");
+
+      if (fillSetup) fillSetup.style.width = `${pct}%`;
+      if (fillLive) fillLive.style.width = `${pct}%`;
+      if (labelSetup) {
+        labelSetup.textContent = pct > 85 ? "🔴 ¡Muy alto! Aléjate un poco" : pct > 12 ? "🟢 Nivel óptimo" : "⚪ Escuchando...";
+      }
+      micPreviewRaf = requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (e) {}
+}
+
+function stopMicPreviewMeter() {
+  if (micPreviewRaf) {
+    cancelAnimationFrame(micPreviewRaf);
+    micPreviewRaf = null;
+  }
+  if (micPreviewStream) {
+    micPreviewStream.getTracks().forEach(t => t.stop());
+    micPreviewStream = null;
+  }
+}
+
 function startMicRecording() {
-  // Abrir primero la ventana de configuración de tipo de grabación
   const modal = document.getElementById("mic-setup-modal");
   if (modal) {
     modal.classList.remove("hidden");
     checkDeviceMemoryForRecording();
+    startMicPreviewMeter();
   } else {
     confirmAndLaunchMicCountdown();
   }
 }
 
 function closeMicSetupModal() {
+  stopMicPreviewMeter();
   document.getElementById("mic-setup-modal")?.classList.add("hidden");
 }
 
@@ -2063,6 +2143,7 @@ function cancelMicCountdown() {
     clearInterval(micCountdownTimer);
     micCountdownTimer = null;
   }
+  stopMicPreviewMeter();
   document.getElementById("mic-countdown-overlay")?.classList.add("hidden");
   showToast("⏹ Conteo cancelado");
 }
@@ -2080,19 +2161,22 @@ async function confirmAndLaunchMicCountdown() {
     return;
   }
 
-  closeMicSetupModal();
+  document.getElementById("mic-setup-modal")?.classList.add("hidden");
 
-  // Conteo visual llamativo de 5 segundos
   const overlay = document.getElementById("mic-countdown-overlay");
   const numEl = document.getElementById("mic-countdown-number");
+  const ringEl = document.getElementById("mic-countdown-ring");
+  const cardEl = document.getElementById("mic-countdown-card");
   const subEl = document.getElementById("mic-countdown-sub");
 
   let count = 5;
   if (overlay && numEl) {
     overlay.classList.remove("hidden");
     numEl.textContent = count;
-    numEl.style.color = "var(--amber-primary)";
-    if (subEl) subEl.textContent = `Preparando pista "${currentMicTakePrefix}"...`;
+    numEl.style.color = "#e88d38";
+    if (ringEl) ringEl.style.borderColor = "#e88d38";
+    if (cardEl) cardEl.style.borderColor = "#e88d38";
+    if (subEl) subEl.textContent = `Pista: "${currentMicTakePrefix}" • ¡Prepárate!`;
   }
 
   initAudioEngine();
@@ -2100,8 +2184,8 @@ async function confirmAndLaunchMicCountdown() {
     if (!audioCtx) return;
     const osc = audioCtx.createOscillator();
     const g = audioCtx.createGain();
-    osc.frequency.value = high ? 1100 : 750;
-    g.gain.setValueAtTime(0.22, audioCtx.currentTime);
+    osc.frequency.value = high ? 1150 : 760;
+    g.gain.setValueAtTime(0.24, audioCtx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
     osc.connect(g);
     g.connect(masterGain);
@@ -2113,29 +2197,140 @@ async function confirmAndLaunchMicCountdown() {
   micCountdownTimer = setInterval(() => {
     count--;
     if (count > 0) {
-      if (numEl) numEl.textContent = count;
+      const stepColor = count <= 2 ? "#d94e4e" : count === 3 ? "#f59e4b" : "#e88d38";
+      if (numEl) {
+        numEl.textContent = count;
+        numEl.style.color = stepColor;
+      }
+      if (ringEl) ringEl.style.borderColor = stepColor;
+      if (cardEl) cardEl.style.borderColor = stepColor;
+      if (subEl) subEl.textContent = count === 1 ? "¡YA CASI! Respira..." : `Iniciando en ${count} segundos...`;
       playBeep(false);
     } else {
       clearInterval(micCountdownTimer);
       micCountdownTimer = null;
       if (numEl) {
         numEl.textContent = "REC";
-        numEl.style.color = "var(--danger-red)";
+        numEl.style.color = "#589a70";
       }
+      if (ringEl) ringEl.style.borderColor = "#589a70";
+      if (cardEl) cardEl.style.borderColor = "#589a70";
+      if (subEl) subEl.textContent = "🔴 ¡GRABANDO AHORA!";
       playBeep(true);
       setTimeout(() => {
         if (overlay) overlay.classList.add("hidden");
+        document.getElementById("mic-live-meter-wrap")?.classList.remove("hidden");
         beginActualMicCapture();
-      }, 300);
+      }, 350);
+    }
+  }, 1000);
+}
+
+function closeMicSetupModal() {
+  stopMicPreviewMeter();
+  document.getElementById("mic-setup-modal")?.classList.add("hidden");
+}
+
+function cancelMicCountdown() {
+  if (micCountdownTimer) {
+    clearInterval(micCountdownTimer);
+    micCountdownTimer = null;
+  }
+  stopMicPreviewMeter();
+  document.getElementById("mic-countdown-overlay")?.classList.add("hidden");
+  showToast("⏹ Conteo cancelado");
+}
+
+async function confirmAndLaunchMicCountdown() {
+  const cat = document.getElementById("mic-take-category")?.value || "🎤 Voz";
+  const detail = (document.getElementById("mic-take-custom-label")?.value || "").trim();
+  currentMicTakePrefix = detail ? `${cat} (${detail})` : cat;
+
+  const mins = Number(document.getElementById("mic-modal-max-minutes")?.value ?? 3);
+  micMaxSeconds = mins > 0 ? mins * 60 : 0;
+
+  const hasMem = await checkDeviceMemoryForRecording();
+  if (!hasMem && !confirm("⚠ El dispositivo tiene poca memoria disponible para ese tiempo. ¿Deseas continuar de todas formas?")) {
+    return;
+  }
+
+  document.getElementById("mic-setup-modal")?.classList.add("hidden");
+
+  const overlay = document.getElementById("mic-countdown-overlay");
+  const numEl = document.getElementById("mic-countdown-number");
+  const ringEl = document.getElementById("mic-countdown-ring");
+  const cardEl = document.getElementById("mic-countdown-card");
+  const subEl = document.getElementById("mic-countdown-sub");
+
+  let count = 5;
+  if (overlay && numEl) {
+    overlay.classList.remove("hidden");
+    numEl.textContent = count;
+    numEl.style.color = "#e88d38";
+    if (ringEl) ringEl.style.borderColor = "#e88d38";
+    if (cardEl) cardEl.style.borderColor = "#e88d38";
+    if (subEl) subEl.textContent = `Pista: "${currentMicTakePrefix}" • ¡Prepárate!`;
+  }
+
+  initAudioEngine();
+  const playBeep = (high) => {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.frequency.value = high ? 1150 : 760;
+    g.gain.setValueAtTime(0.24, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.09);
+  };
+  playBeep(false);
+
+  micCountdownTimer = setInterval(() => {
+    count--;
+    if (count > 0) {
+      const stepColor = count <= 2 ? "#d94e4e" : count === 3 ? "#f59e4b" : "#e88d38";
+      if (numEl) {
+        numEl.textContent = count;
+        numEl.style.color = stepColor;
+      }
+      if (ringEl) ringEl.style.borderColor = stepColor;
+      if (cardEl) cardEl.style.borderColor = stepColor;
+      if (subEl) subEl.textContent = count === 1 ? "¡YA CASI! Respira..." : `Iniciando en ${count} segundos...`;
+      playBeep(false);
+    } else {
+      clearInterval(micCountdownTimer);
+      micCountdownTimer = null;
+      if (numEl) {
+        numEl.textContent = "REC";
+        numEl.style.color = "#589a70";
+      }
+      if (ringEl) ringEl.style.borderColor = "#589a70";
+      if (cardEl) cardEl.style.borderColor = "#589a70";
+      if (subEl) subEl.textContent = "🔴 ¡GRABANDO AHORA!";
+      playBeep(true);
+      setTimeout(() => {
+        if (overlay) overlay.classList.add("hidden");
+        document.getElementById("mic-live-meter-wrap")?.classList.remove("hidden");
+        beginActualMicCapture();
+      }, 350);
     }
   }, 1000);
 }
 
 async function beginActualMicCapture() {
+  const quickBtn = document.getElementById("btn-mic-quick");
+  if (quickBtn) quickBtn.disabled = true;
+
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     micRecorder = new MediaRecorder(stream);
     micChunks = [];
+    currentMicMarkers = [];
+    const markBtn = document.getElementById("btn-mic-mark");
+    if (markBtn) markBtn.disabled = false;
+
     micElapsedSeconds = 0;
     micAlertsTriggered = { p20: false, p10: false, p5: false, p1: false };
 
@@ -2155,7 +2350,6 @@ async function beginActualMicCapture() {
       let finalBlob = rawBlob;
       let finalArrBuf = await rawBlob.arrayBuffer();
 
-      // Normalizar volumen al terminar para evitar saturación (anti-clipping)
       const shouldNormalize = document.getElementById("mic-modal-normalize")?.checked ?? true;
       if (shouldNormalize && audioCtx) {
         try {
@@ -2182,7 +2376,8 @@ async function beginActualMicCapture() {
         audioEl,
         volume: 0.9,
         muted: false,
-        solo: false
+        solo: false,
+        markers: [...currentMicMarkers]
       });
 
       renderMicClips();
@@ -2194,14 +2389,12 @@ async function beginActualMicCapture() {
     document.getElementById("btn-mic-rec").disabled = true;
     document.getElementById("btn-mic-stop").disabled = false;
 
-    // Reproducir pistas de fondo si está activado (si las pistas terminan, la grabación NO se detiene)
     const monitorBg = document.getElementById("mic-modal-monitor")?.checked ?? true;
     if (monitorBg) {
       state.currentStep = 0;
       syncAndPlayImportedAudios();
     }
 
-    // Vigilancia segundo a segundo (Alertas al restar 20%, 10%, 5% y 1%)
     micDurationTimer = setInterval(() => {
       micElapsedSeconds++;
       const statusEl = document.getElementById("mic-status-bar");
@@ -2238,6 +2431,7 @@ async function beginActualMicCapture() {
       }
     }, 1000);
   } catch (err) {
+    if (quickBtn) quickBtn.disabled = false;
     showToast("⚠ No se pudo acceder al micrófono. Revisa los permisos.");
   }
 }
@@ -2254,12 +2448,18 @@ function triggerMicTimeWarning(msg, bgColor) {
 }
 
 function stopMicRecording() {
+  const markBtn = document.getElementById("btn-mic-mark");
+  if (markBtn) markBtn.disabled = true;
+  const quickBtn = document.getElementById("btn-mic-quick");
+  if (quickBtn) quickBtn.disabled = false;
+
   clearInterval(micDurationTimer);
   if (micRecorder && micRecorder.state !== "inactive") {
     micRecorder.stop();
     micRecorder.stream.getTracks().forEach(t => t.stop());
   }
-  // Detener pistas de acompañamiento si estaban sonando
+  stopMicPreviewMeter();
+  document.getElementById("mic-live-meter-wrap")?.classList.add("hidden");
   pauseImportedAudios();
   document.getElementById("btn-mic-rec").disabled = false;
   document.getElementById("btn-mic-stop").disabled = true;
@@ -2285,6 +2485,80 @@ function stopMicClipPlayback(id) {
   renderMicClips();
 }
 
+async function startInstantQuickIdeaRec() {
+  if (micRecorder && micRecorder.state === "recording") return;
+  currentMicTakePrefix = "⚡ Idea Rápida";
+  micMaxSeconds = 300;
+  initAudioEngine();
+  startMicPreviewMeter();
+  document.getElementById("mic-live-meter-wrap")?.classList.remove("hidden");
+  showToast("⚡ Grabando idea al instante... Pulsa ⏹ Parar al terminar.");
+  await beginActualMicCapture();
+}
+
+async function trimSilenceFromMicClip(id) {
+  const clip = state.micClips.find(c => c.id === id);
+  if (!clip || !clip.arrayBuffer) return;
+
+  try {
+    initAudioEngine();
+    showToast("✂ Recortando silencios de inicio y fin...");
+    const decoded = await audioCtx.decodeAudioData(clip.arrayBuffer.slice(0));
+    const sr = decoded.sampleRate;
+    const ch0 = decoded.getChannelData(0);
+
+    let peak = 0;
+    for (let i = 0; i < ch0.length; i++) {
+      const abs = Math.abs(ch0[i]);
+      if (abs > peak) peak = abs;
+    }
+    const thresh = Math.max(0.008, peak * 0.03);
+
+    let startSample = 0;
+    for (let i = 0; i < ch0.length; i++) {
+      if (Math.abs(ch0[i]) >= thresh) {
+        startSample = Math.max(0, i - Math.floor(sr * 0.02));
+        break;
+      }
+    }
+
+    let endSample = ch0.length - 1;
+    for (let i = ch0.length - 1; i >= startSample; i--) {
+      if (Math.abs(ch0[i]) >= thresh) {
+        endSample = Math.min(ch0.length - 1, i + Math.floor(sr * 0.05));
+        break;
+      }
+    }
+
+    const newLen = Math.max(Math.floor(sr * 0.1), endSample - startSample);
+    const trimmedBuf = audioCtx.createBuffer(decoded.numberOfChannels, newLen, sr);
+
+    for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+      const src = decoded.getChannelData(ch);
+      const dst = trimmedBuf.getChannelData(ch);
+      for (let i = 0; i < newLen; i++) {
+        dst[i] = src[startSample + i] || 0;
+      }
+    }
+
+    const wavBlob = audioBufferToWav(trimmedBuf, 16);
+    if (clip.audioEl) clip.audioEl.pause();
+    if (clip.url) URL.revokeObjectURL(clip.url);
+
+    clip.url = URL.createObjectURL(wavBlob);
+    clip.arrayBuffer = await wavBlob.arrayBuffer();
+    clip.audioEl = new Audio(clip.url);
+    clip.audioEl.preload = "auto";
+    clip.audioEl.onended = () => renderMicClips();
+
+    if (!clip.name.includes("✂")) clip.name = `${clip.name} ✂`;
+    renderMicClips();
+    showToast(`✅ Silencios recortados (${(newLen / sr).toFixed(1)}s limpios)`);
+  } catch (err) {
+    showToast("⚠ No se pudo recortar este audio.");
+  }
+}
+
 function renderMicClips() {
   const box = document.getElementById("mic-clips-container");
   if (!box) return;
@@ -2297,12 +2571,15 @@ function renderMicClips() {
     return `
     <div class="mic-clip-item" style="opacity:${isEffectivelyMuted ? "0.52" : "1"}; flex-wrap:wrap; gap:0.35rem;">
       <strong>${c.name}</strong>
+      ${Array.isArray(c.markers) && c.markers.length > 0 ? `<div style="width:100%; display:flex; gap:0.25rem; flex-wrap:wrap; margin-top:0.2rem;">${c.markers.map(mk => `<button class="btn-xs btn-secondary-warm" onclick="jumpMicClipToMarker(${c.id}, ${mk.sec})">🚩 ${mk.label}</button>`).join("")}</div>` : ""}
       <div style="display:flex; gap:0.25rem; flex-wrap:wrap; align-items:center;">
         <button class="btn-xs btn-secondary-warm" onclick="toggleMicClipPlayPause(${c.id})" title="${isPlayingClip ? "Pausar" : "Reproducir"}">
           ${isPlayingClip ? "⏸" : "▶"}
         </button>
         <button class="btn-xs btn-secondary-warm" onclick="stopMicClipPlayback(${c.id})" title="Detener e ir al inicio">⏹</button>
+        <button class="btn-xs btn-secondary-warm" onclick="trimSilenceFromMicClip(${c.id})" title="Recortar silencios de inicio y fin">✂</button>
         <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Subir a la lista de pistas con volumen">+ Pista</button>
+        <button class="btn-xs btn-secondary-warm" onclick="sendMicClipToCloudForPc(${c.id})" title="Enviar toma a tu computador vía Render">☁️</button>
         <button class="ms-btn ${c.muted ? "mute-on" : ""}" onclick="toggleMicClipMute(${c.id})" title="Mute (M)">M</button>
         <button class="ms-btn ${c.solo ? "solo-on" : ""}" onclick="toggleMicClipSolo(${c.id})" title="Solo (S)">S</button>
         <a class="btn-xs btn-secondary-warm" href="${c.url}" download="${c.name}.wav" title="Descargar toma">⬇</a>
@@ -2373,6 +2650,96 @@ function deleteMicClip(id) {
     statusBar.textContent = "Micrófono listo";
   }
   showToast("🗑 Grabación de micrófono eliminada");
+}
+
+function addLiveMicMarker() {
+  if (!micRecorder || micRecorder.state !== "recording") return;
+  const sec = micElapsedSeconds;
+  const m = String(Math.floor(sec / 60)).padStart(2, "0");
+  const s = String(sec % 60).padStart(2, "0");
+  const label = `${m}:${s}`;
+  currentMicMarkers.push({ sec, label });
+  showToast(`🚩 Momento marcado en ${label}`);
+}
+
+function jumpMicClipToMarker(clipId, targetSec) {
+  const clip = state.micClips.find(c => c.id === clipId);
+  if (!clip || !clip.audioEl) return;
+  clip.audioEl.currentTime = Math.max(0, targetSec);
+  clip.audioEl.volume = clip.volume;
+  clip.audioEl.play().catch(() => {});
+  renderMicClips();
+}
+
+async function sendMicClipToCloudForPc(clipId) {
+  const clip = state.micClips.find(c => c.id === clipId);
+  if (!clip || !clip.arrayBuffer) return;
+
+  try {
+    showToast("☁️ Enviando toma a tu nube Render para abrir en PC...");
+    const blob = new Blob([clip.arrayBuffer], { type: "audio/wav" });
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const payload = {
+        titulo: `[Móvil] ${clip.name}`,
+        autor: "Grabadora Portátil",
+        bpm: state.bpm,
+        scale: state.scale,
+        tracks: [],
+        mobileAudioDataUrl: reader.result,
+        markers: clip.markers || []
+      };
+      const res = await fetch(`${BACKEND_URL}/api/comunidad/sesiones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) throw new Error("Error al subir");
+      showToast(`✅ "${clip.name}" enviada. ¡Pulsa '📥 Toma Móvil' en tu PC!`);
+    };
+    reader.readAsDataURL(blob);
+  } catch (e) {
+    showToast("⚠ No se pudo enviar a Render. Revisa tu conexión.");
+  }
+}
+
+async function fetchLatestMobileTakeFromCloud() {
+  try {
+    showToast("⏳ Buscando tomas enviadas desde tu teléfono...");
+    const res = await fetch(`${BACKEND_URL}/api/comunidad/sesiones`);
+    const data = await res.json();
+    const mobileSessions = (data.sesiones || []).filter(s => s.mobileAudioDataUrl);
+
+    if (mobileSessions.length === 0) {
+      return showToast("📭 No hay tomas móviles pendientes en la nube.");
+    }
+
+    const latest = mobileSessions[0];
+    const audioRes = await fetch(latest.mobileAudioDataUrl);
+    const arrBuf = await audioRes.arrayBuffer();
+    const blob = new Blob([arrBuf], { type: "audio/wav" });
+    const url = URL.createObjectURL(blob);
+    const audioEl = new Audio(url);
+    audioEl.preload = "auto";
+    audioEl.onended = () => renderMicClips();
+
+    state.micClips.push({
+      id: Date.now(),
+      name: latest.titulo || "Toma desde Teléfono",
+      url,
+      arrayBuffer: arrBuf,
+      audioEl,
+      volume: 0.9,
+      muted: false,
+      solo: false,
+      markers: latest.markers || []
+    });
+
+    renderMicClips();
+    showToast(`📥 Recibida: "${latest.titulo}"`);
+  } catch (e) {
+    showToast("⚠ Error al conectar con Render.");
+  }
 }
 
 async function importLocalAudioFiles(fileList) {
