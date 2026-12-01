@@ -906,20 +906,26 @@
 </div>
 
 <!-- MODAL GUÍA COMPLETA Y GLOSARIO DE SÍMBOLOS -->
-<div id="full-user-guide-modal" class="modal-backdrop hidden">
+<!-- MODAL GUÍA COMPLETA CON ACORDEONES DESPLEGABLES -->
+<div id="full-user-guide-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeFullUserGuideModal()">
   <div class="modal-box" style="max-width: 860px; max-height: 90vh; overflow-y: auto; border: 1px solid var(--amber-primary);">
     <div class="modal-header" style="border-bottom: 1px solid var(--border-warm); padding-bottom: 0.7rem;">
       <div>
-        <span class="hero-pill">MANUAL DE ESTUDIO ORGÁNICO</span>
+        <span class="hero-pill">MANUAL INTERACTIVO • ESTUDIO ORGÁNICO</span>
         <h2 style="color:var(--amber-primary); margin-top:0.3rem;">📖 Guía Completa — EthnoReaper Studio</h2>
       </div>
       <button class="btn-icon" onclick="closeFullUserGuideModal()">✕</button>
     </div>
 
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:0.8rem; margin-top:1rem;">
+    <!-- ACORDEÓN 1: MÓDULOS PRINCIPALES DEL ESTUDIO -->
+    <div onclick="toggleGuideAccordion('guide-modules-body', 'guide-modules-arrow')" style="color:var(--amber-primary); margin:1rem 0 0.5rem; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.65rem 0.9rem; border-radius:8px; border:1px solid var(--border-warm); font-weight:700;">
+      <span>🎛 Módulos del Estudio (Cinta Multipista, Bordones, Tarareo y Afinador)</span>
+      <span id="guide-modules-arrow">▼</span>
+    </div>
+    <div id="guide-modules-body" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:0.8rem; margin-bottom:0.8rem;">
       <div class="tape-lane-card active-lane">
         <h4 style="color:var(--amber-primary);">🎚 1. Cinta Multipista de Estudio</h4>
-        <p class="muted-text" style="font-size:0.82rem;">Cada pista es un canal independiente. Puedes cambiar su <strong>Instrumento original</strong>, multiplicar su <strong>Tempo (0.5x a 2.0x)</strong>, transponer <strong>Tono (st)</strong> y ajustar su <strong>Frecuencia Fina (cents)</strong> sin afectar el resto.</p>
+        <p class="muted-text" style="font-size:0.82rem;">Cada pista es un canal independiente. Cambia su <strong>Instrumento original</strong>, multiplica su <strong>Tempo (0.5x a 2.0x)</strong>, transpone <strong>Tono (st)</strong> y ajusta su <strong>Frecuencia Fina (cents)</strong> sin afectar el resto.</p>
       </div>
       <div class="tape-lane-card active-lane">
         <h4 style="color:var(--amber-primary);">🌬 2. Bordones y Naturaleza</h4>
@@ -935,8 +941,12 @@
       </div>
     </div>
 
-    <h3 style="color:var(--amber-primary); margin:1.2rem 0 0.6rem;">🔣 Diccionario Completo de Símbolos e Íconos de la App</h3>
-    <div style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:0.5rem; font-size:0.8rem;">
+    <!-- ACORDEÓN 2: DICCIONARIO COMPLETO DE SÍMBOLOS E ÍCONOS -->
+    <div onclick="toggleGuideAccordion('guide-symbols-body', 'guide-symbols-arrow')" style="color:var(--amber-primary); margin:0.6rem 0; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.65rem 0.9rem; border-radius:8px; border:1px solid var(--border-warm); font-weight:700;">
+      <span>🔣 Diccionario Completo de Símbolos e Íconos de la App</span>
+      <span id="guide-symbols-arrow">▼</span>
+    </div>
+    <div id="guide-symbols-body" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:0.5rem; font-size:0.8rem;">
       <div class="fs-item"><span><strong>▶ / ⏸ / ⏹</strong></span><span class="muted-text">Play, Pausa y Stop maestro</span></div>
       <div class="fs-item"><span><strong>⏺ / 📼</strong></span><span class="muted-text">Grabar notas MIDI / Grabar Mezcla En Vivo WAV</span></div>
       <div class="fs-item"><span><strong>🔁</strong></span><span class="muted-text">Activar Loop continuo / Pedalera Looper</span></div>

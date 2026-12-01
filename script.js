@@ -5959,6 +5959,14 @@ function closeFullUserGuideModal() {
   document.getElementById("full-user-guide-modal")?.classList.add("hidden");
 }
 
+function toggleGuideAccordion(bodyId, arrowId) {
+  const body = document.getElementById(bodyId);
+  const arrow = document.getElementById(arrowId);
+  if (!body) return;
+  const isNowHidden = body.classList.toggle("hidden");
+  if (arrow) arrow.textContent = isNowHidden ? "▶" : "▼";
+}
+
 // 1. PRESETS DE CADENA MASTER EN 1 CLIC
 function applyMasterChainPreset(presetKey) {
   initAudioEngine();
