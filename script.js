@@ -2002,7 +2002,7 @@ async function toggleHumToMidi() {
   }
 }
 
-// 11. GRABACIÓN DE MICRÓFONO ACÚSTICO
+// 11. GRABACIÓN DE MICRÓFONO ACÚSTICO (CON PLAY/PAUSA, STOP Y MONITOREO)
 let micRecorder = null;
 let micChunks = [];
 
@@ -2013,26 +2013,45 @@ async function startMicRecording() {
     micRecorder = new MediaRecorder(stream);
     micChunks = [];
     micRecorder.ondataavailable = e => { if (e.data.size > 0) micChunks.push(e.data); };
-        micRecorder.onstop = async () => {
+
+    micRecorder.onstop = async () => {
       const blob = new Blob(micChunks, { type: "audio/webm" });
       const url = URL.createObjectURL(blob);
       const arrayBuffer = await blob.arrayBuffer();
+      const audioEl = new Audio(url);
+      audioEl.preload = "auto";
+      const clipId = Date.now();
+
+      audioEl.onended = () => renderMicClips();
+
       state.micClips.push({
-        id: Date.now(),
+        id: clipId,
         name: `Toma Mic #${state.micClips.length + 1}`,
         url,
         arrayBuffer,
+        audioEl,
         volume: 0.9,
-        muted: false
+        muted: false,
+        solo: false
       });
       renderMicClips();
-      document.getElementById("mic-status-bar").textContent = "Toma lista para mezcla y WAV";
+      document.getElementById("mic-status-bar").textContent = "Toma lista • Puedes darle Play, enviarla a Pista o grabar otra encima";
     };
+
     micRecorder.start();
     document.getElementById("btn-mic-rec").disabled = true;
     document.getElementById("btn-mic-stop").disabled = false;
-    document.getElementById("mic-status-bar").textContent = "🔴 Grabando micrófono...";
-    if (document.getElementById("mic-monitor-tracks").checked && !state.isPlaying) togglePlayPause();
+    document.getElementById("mic-status-bar").textContent = "🔴 Grabando... 🎧 Usa audífonos para evitar acople";
+
+    // Si está marcada la casilla "Escuchar pistas al grabar", reproducir todas las pistas activas (respetando Mute y Solo)
+    if (document.getElementById("mic-monitor-tracks")?.checked) {
+      if (!state.isPlaying) {
+        state.currentStep = 0;
+        togglePlayPause();
+      } else {
+        syncAndPlayImportedAudios();
+      }
+    }
   } catch (err) {
     showToast("⚠ No se pudo acceder al micrófono. Revisa los permisos.");
   }
@@ -2043,29 +2062,64 @@ function stopMicRecording() {
     micRecorder.stop();
     micRecorder.stream.getTracks().forEach(t => t.stop());
   }
+  if (state.isPlaying) {
+    stopTransport();
+  }
   document.getElementById("btn-mic-rec").disabled = false;
   document.getElementById("btn-mic-stop").disabled = true;
 }
 
+function toggleMicClipPlayPause(id) {
+  const clip = state.micClips.find(c => c.id === id);
+  if (!clip || !clip.audioEl) return;
+  if (clip.audioEl.paused) {
+    clip.audioEl.volume = clip.volume;
+    clip.audioEl.play().catch(() => {});
+  } else {
+    clip.audioEl.pause();
+  }
+  renderMicClips();
+}
+
+function stopMicClipPlayback(id) {
+  const clip = state.micClips.find(c => c.id === id);
+  if (!clip || !clip.audioEl) return;
+  clip.audioEl.pause();
+  clip.audioEl.currentTime = 0;
+  renderMicClips();
+}
+
 function renderMicClips() {
   const box = document.getElementById("mic-clips-container");
-  box.innerHTML = state.micClips.map(c => `
-    <div class="mic-clip-item" style="opacity:${c.muted ? "0.5" : "1"}; flex-wrap:wrap; gap:0.35rem;">
+  if (!box) return;
+  const anySolo = isAnyTrackSoloed();
+
+  box.innerHTML = state.micClips.map(c => {
+    const isPlayingClip = c.audioEl && !c.audioEl.paused && !c.audioEl.ended;
+    const isEffectivelyMuted = c.muted || (anySolo && !c.solo);
+
+    return `
+    <div class="mic-clip-item" style="opacity:${isEffectivelyMuted ? "0.52" : "1"}; flex-wrap:wrap; gap:0.35rem;">
       <span>🎙 ${c.name}</span>
-      <div style="display:flex; gap:0.25rem; flex-wrap:wrap;">
-        <button class="btn-xs btn-secondary-warm" onclick="new Audio('${c.url}').play()" title="Escuchar toma">▶</button>
-        <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Enviar esta toma como pista con fader, Mute y Solo">+ Pista</button>
-        <button class="ms-btn ${c.muted ? "mute-on" : ""}" onclick="toggleMicClipMute(${c.id})" title="Silenciar en mezcla">M</button>
-        <a class="btn-xs btn-secondary-warm" href="${c.url}" download="${c.name}.webm" title="Descargar toma suelta">⬇</a>
+      <div style="display:flex; gap:0.25rem; flex-wrap:wrap; align-items:center;">
+        <button class="btn-xs btn-secondary-warm" onclick="toggleMicClipPlayPause(${c.id})" title="${isPlayingClip ? "Pausar" : "Reproducir"}">
+          ${isPlayingClip ? "⏸" : "▶"}
+        </button>
+        <button class="btn-xs btn-secondary-warm" onclick="stopMicClipPlayback(${c.id})" title="Detener e ir al inicio">⏹</button>
+        <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Subir a la lista de pistas con control de volumen">+ Pista</button>
+        <button class="ms-btn ${c.muted ? "mute-on" : ""}" onclick="toggleMicClipMute(${c.id})" title="Mute (M)">M</button>
+        <button class="ms-btn ${c.solo ? "solo-on" : ""}" onclick="toggleMicClipSolo(${c.id})" title="Solo (S)">S</button>
+        <a class="btn-xs btn-secondary-warm" href="${c.url}" download="${c.name}.webm" title="Descargar toma">⬇</a>
         <button class="ms-btn" onclick="deleteMicClip(${c.id})" title="Eliminar grabación">✕</button>
       </div>
-    </div>
-  `).join("");
+    </div>`;
+  }).join("");
 }
 
 function promoteMicClipToTrack(id) {
   const clip = state.micClips.find(c => c.id === id);
   if (!clip) return;
+  if (clip.audioEl) clip.audioEl.pause();
 
   const audioEl = new Audio(clip.url);
   audioEl.preload = "auto";
@@ -2076,29 +2130,45 @@ function promoteMicClipToTrack(id) {
     url: clip.url,
     arrayBuffer: clip.arrayBuffer.slice(0),
     audioEl,
-    volume: 0.80,
-    muted: false,
-    solo: false
+    volume: 0.85,
+    muted: clip.muted,
+    solo: clip.solo
   });
 
-  // Quitar de la bandeja temporal para evitar que suene duplicado en la exportación
   state.micClips = state.micClips.filter(c => c.id !== id);
   renderMicClips();
   renderImportedAudioList();
-  showToast(`🎚 "${clip.name}" añadida como pista con Volumen, Mute y Solo`);
+  refreshLiveAudioMuting();
+  showToast(`🎚 "${clip.name}" subida como pista con Volumen, Mute y Solo`);
 }
 
 function toggleMicClipMute(id) {
   const clip = state.micClips.find(c => c.id === id);
   if (!clip) return;
   clip.muted = !clip.muted;
+  if (clip.muted && clip.solo) clip.solo = false;
+  refreshLiveAudioMuting();
   renderMicClips();
+  renderTracksTCP();
+  renderImportedAudioList();
+}
+
+function toggleMicClipSolo(id) {
+  const clip = state.micClips.find(c => c.id === id);
+  if (!clip) return;
+  clip.solo = !clip.solo;
+  if (clip.solo && clip.muted) clip.muted = false;
+  refreshLiveAudioMuting();
+  renderMicClips();
+  renderTracksTCP();
+  renderImportedAudioList();
 }
 
 function deleteMicClip(id) {
   const clip = state.micClips.find(c => c.id === id);
-  if (clip && clip.url) {
-    URL.revokeObjectURL(clip.url);
+  if (clip) {
+    if (clip.audioEl) clip.audioEl.pause();
+    if (clip.url) URL.revokeObjectURL(clip.url);
   }
   state.micClips = state.micClips.filter(c => c.id !== id);
   renderMicClips();
@@ -2108,7 +2178,6 @@ function deleteMicClip(id) {
   }
   showToast("🗑 Grabación de micrófono eliminada");
 }
-
 
 async function importLocalAudioFiles(fileList) {
   if (!fileList || fileList.length === 0) return;
@@ -2133,7 +2202,9 @@ async function importLocalAudioFiles(fileList) {
 }
 
 function isAnyTrackSoloed() {
-  return state.tracks.some(t => t.solo) || state.importedAudioTracks.some(a => a.solo);
+  return state.tracks.some(t => t.solo) ||
+         state.importedAudioTracks.some(a => a.solo) ||
+         state.micClips.some(c => c.solo);
 }
 
 function refreshLiveAudioMuting() {
@@ -2142,6 +2213,13 @@ function refreshLiveAudioMuting() {
     const effectivelyMuted = item.muted || (anySolo && !item.solo);
     item.audioEl.muted = effectivelyMuted;
     item.audioEl.volume = item.volume;
+  });
+  state.micClips.forEach(clip => {
+    if (clip.audioEl) {
+      const effectivelyMuted = clip.muted || (anySolo && !clip.solo);
+      clip.audioEl.muted = effectivelyMuted;
+      clip.audioEl.volume = clip.volume;
+    }
   });
 }
 
@@ -2210,18 +2288,25 @@ function syncAndPlayImportedAudios() {
   const stepSec = 60 / state.bpm / 4;
   const targetTime = state.currentStep * stepSec;
   refreshLiveAudioMuting();
-  state.importedAudioTracks.forEach(item => {
-    if (isFinite(item.audioEl.duration) && targetTime < item.audioEl.duration) {
-      item.audioEl.currentTime = targetTime;
-      item.audioEl.play().catch(() => {});
-    } else if (!isFinite(item.audioEl.duration)) {
-      item.audioEl.play().catch(() => {});
+
+  const playMedia = (el) => {
+    if (!el) return;
+    if (isFinite(el.duration) && targetTime < el.duration) {
+      el.currentTime = targetTime;
+      el.play().catch(() => {});
+    } else if (!isFinite(el.duration)) {
+      el.play().catch(() => {});
     }
-  });
+  };
+
+  state.importedAudioTracks.forEach(item => playMedia(item.audioEl));
+  state.micClips.forEach(clip => playMedia(clip.audioEl));
 }
 
 function pauseImportedAudios() {
   state.importedAudioTracks.forEach(item => item.audioEl.pause());
+  state.micClips.forEach(clip => { if (clip.audioEl) clip.audioEl.pause(); });
+  renderMicClips();
 }
 
 function stopAndResetImportedAudios() {
@@ -2229,6 +2314,13 @@ function stopAndResetImportedAudios() {
     item.audioEl.pause();
     item.audioEl.currentTime = 0;
   });
+  state.micClips.forEach(clip => {
+    if (clip.audioEl) {
+      clip.audioEl.pause();
+      clip.audioEl.currentTime = 0;
+    }
+  });
+  renderMicClips();
 }
 
 // 13. EXPORTACIÓN MAESTRA WAV OFFLINE (16-BIT PCM + COLA DE 2s)
