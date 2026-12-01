@@ -724,18 +724,57 @@ button, select, input[type="range"], .pc-key-btn, .style-preset-btn {
   height: 44px !important;
 }
 
-/* RESPUESTA TÁCTIL INSTANTÁNEA Y FLUIDEZ EN TELÉFONOS */
-button, select, input[type="range"], .pc-key-btn, .style-preset-btn, .editor-tab {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
+/* ==========================================================================
+   MODO GRABADORA PORTÁTIL ULTRALIGERA (SOLO TELÉFONOS <= 768px)
+   En computador (> 768px) todo sigue disponible al 100%
+   ========================================================================== */
+.mobile-lite-banner {
+  display: none;
 }
 
-@media (max-width: 860px) {
-  .daw-workspace-grid {
-    grid-template-columns: 1fr !important;
+@media (max-width: 768px) {
+  /* Mostrar aviso de modo portátil en celular */
+  .mobile-lite-banner {
+    display: block;
+    background: #261e17;
+    border-bottom: 1px solid var(--amber-primary);
+    color: var(--amber-primary);
+    font-size: 0.78rem;
+    text-align: center;
+    padding: 0.45rem 0.8rem;
+    font-weight: 600;
   }
-  .pc-key-btn {
-    padding: 0.75rem 0.4rem !important;
-    font-size: 0.85rem !important;
+
+  /* Ocultar efectos, estilos, editor central y pistas MIDI en teléfono */
+  .fx-rack-panel,
+  .editor-center,
+  .studio-context-strip,
+  .hero-presets-card,
+  #tracks-list,
+  .tracks-panel .panel-header,
+  #btn-record-midi,
+  #btn-loop,
+  #btn-metronome,
+  .transport-params,
+  #btn-master-tape-rec {
+    display: none !important;
+  }
+
+  /* Hacer que la grabadora acústica e importar audio ocupen todo el ancho cómodo */
+  .daw-workspace {
+    display: block !important;
+    min-height: auto !important;
+  }
+
+  .tracks-panel {
+    width: 100% !important;
+    border-right: none !important;
+    min-height: auto !important;
+    padding: 0.8rem !important;
+  }
+
+  .mic-recorder-box {
+    margin-top: 0 !important;
+    padding: 1rem !important;
   }
 }

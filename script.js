@@ -256,6 +256,10 @@ function buildShimmerImpulse(ctx, durationSec = 3.8) {
   return impulse;
 }
 
+function isMobileLiteMode() {
+  return window.innerWidth <= 768 || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+}
+
 function initAudioEngine() {
   if (audioCtx) {
     if (audioCtx.state === "suspended") audioCtx.resume();
@@ -264,12 +268,21 @@ function initAudioEngine() {
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
   audioCtx = new AudioContextClass();
 
-  // Bus de entrada FX -> Bypass puro en 0
+  // MODO ULTRALIGERO PARA TELÉFONOS: Sin nodos de efectos ni analizador para máxima fluidez
+  if (isMobileLiteMode()) {
+    autoWahFilter = audioCtx.createGain();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = 0.92;
+    autoWahFilter.connect(masterGain);
+    masterGain.connect(audioCtx.destination);
+    return;
+  }
+
+  // MODO ESTUDIO COMPLETO PARA COMPUTADOR (CON TODOS LOS EFECTOS Y LIMITADOR)
   autoWahFilter = audioCtx.createBiquadFilter();
   autoWahFilter.type = "allpass";
   autoWahFilter.frequency.value = 1000;
 
-  // Tape Warmth Master (inicia lineal en 0)
   masterTapeShaper = audioCtx.createWaveShaper();
   masterTapeShaper.curve = makeTapeSaturationCurve(0);
   masterTapeShaper.oversample = "2x";
@@ -288,13 +301,11 @@ function initAudioEngine() {
   lfoDepth.connect(flangerDelay.delayTime);
   flangerLfo.start();
 
-  // Reverb Convolución (inicia en 0)
   convolverNode = audioCtx.createConvolver();
   convolverNode.buffer = createImpulseResponse(1.6, 2.5);
   reverbGain = audioCtx.createGain();
   reverbGain.gain.value = 0;
 
-  // Shimmer Reverb Celestial +1 Oct (inicia en 0)
   masterShimmerConv = audioCtx.createConvolver();
   masterShimmerConv.buffer = buildShimmerImpulse(audioCtx, 3.8);
   masterShimmerFilter = audioCtx.createBiquadFilter();
@@ -303,7 +314,6 @@ function initAudioEngine() {
   masterShimmerGain = audioCtx.createGain();
   masterShimmerGain.gain.value = 0;
 
-  // Delay (inicia en 0)
   delayNode = audioCtx.createDelay(2.0);
   delayNode.delayTime.value = (60 / state.bpm) * 0.75;
   delayFeedback = audioCtx.createGain();
@@ -314,7 +324,6 @@ function initAudioEngine() {
   delayNode.connect(delayFeedback);
   delayFeedback.connect(delayNode);
 
-  // Eco Espacial Master (inicia en 0)
   masterEchoDelay = audioCtx.createDelay(2.5);
   masterEchoDelay.delayTime.value = (60 / state.bpm) * 1.0;
   masterEchoFeedback = audioCtx.createGain();
@@ -329,7 +338,6 @@ function initAudioEngine() {
   masterEchoTone.connect(masterEchoFeedback);
   masterEchoFeedback.connect(masterEchoDelay);
 
-  // Limitador Brickwall Master (-0.3 dBFS)
   masterLimiter = audioCtx.createDynamicsCompressor();
   masterLimiter.threshold.value = -0.3;
   masterLimiter.knee.value = 0.0;
@@ -343,28 +351,21 @@ function initAudioEngine() {
   masterAnalyser = audioCtx.createAnalyser();
   masterAnalyser.fftSize = 256;
 
-  // Enrutamiento: AutoWah -> TapeShaper -> Paralelos (Dry, Flanger, Reverb, Shimmer, Delay, Eco) -> Limiter
   autoWahFilter.connect(masterTapeShaper);
-
   masterTapeShaper.connect(flangerDelay);
   flangerDelay.connect(flangerGain);
-
   masterTapeShaper.connect(masterLimiter);
   flangerGain.connect(masterLimiter);
-
   masterTapeShaper.connect(convolverNode);
   convolverNode.connect(reverbGain);
   reverbGain.connect(masterLimiter);
-
   masterTapeShaper.connect(masterShimmerFilter);
   masterShimmerFilter.connect(masterShimmerConv);
   masterShimmerConv.connect(masterShimmerGain);
   masterShimmerGain.connect(masterLimiter);
-
   masterTapeShaper.connect(delayNode);
   delayNode.connect(delayGain);
   delayGain.connect(masterLimiter);
-
   masterTapeShaper.connect(masterEchoDelay);
   masterEchoTone.connect(masterEchoGain);
   masterEchoGain.connect(masterLimiter);
@@ -401,7 +402,7 @@ function createImpulseResponse(durationSec, decayRate) {
 }
 
 function updateMasterFX() {
-  if (!audioCtx) return;
+  if (!audioCtx || isMobileLiteMode()) return;
 
   // 1. Reverb
   const revMix = Number(document.getElementById("fx-reverb-mix")?.value || 0);
@@ -559,7 +560,8 @@ function quantizeMidiToActiveScale(midiNote) {
 // 7. SÍNTESIS FÍSICA ORGÁNICA POR TIMBRE ÉTNICO + ADSR
 
   function createTrackFxChain(ctx, destNode, trackFx) {
-  if (!trackFx) return destNode;
+      if (!trackFx || isMobileLiteMode()) return destNode;
+      if (!trackFx) return destNode;
 
   const isDry =
     (trackFx.eqLow || 0) === 0 &&
@@ -941,6 +943,7 @@ function stopTransport() {
   state.isRecordingMidi = false;
   state.currentStep = 0;
   clearInterval(schedulerTimer);
+  stopAndResetImportedAudios();
   document.getElementById("btn-play-pause").textContent = "▶ Play";
   document.getElementById("btn-play-pause").classList.remove("active-play");
   document.getElementById("btn-record-midi").classList.remove("active-rec");
@@ -5432,13 +5435,14 @@ function renderProTunerUI() {
         <div id="tuner-big-hz" class="muted-text" style="font-family:var(--font-mono); margin-top:0.25rem;">0.00 Hz • 0 cents</div>
 
         <div style="position:relative; height:16px; background:#1d1916; border-radius:99px; margin:0.9rem auto 0.3rem; max-width:420px; border:1px solid var(--border-warm);">
-          <div style="position:absolute; left:50%; top:0; bottom:0; width:3px; background:var(--sage-green); transform:translateX(-50%);"></div>
-          <div id="tuner-needle-dot" style="position:absolute; left:50%; top:2px; width:12px; height:12px; border-radius:50%; background:var(--amber-primary); transform:translateX(-50%); transition:left 0.06s;"></div>
-          <span>-50 cents (Bajo)</span>
-          <span style="color:var(--sage-green);">0 (Afinado)</span>
-          <span>+50 cents (Alto)</span>
-        </div>
-      </div>
+  <div style="position:absolute; left:50%; top:0; bottom:0; width:3px; background:var(--sage-green); transform:translateX(-50%);"></div>
+  <div id="tuner-needle-dot" style="position:absolute; left:50%; top:2px; width:12px; height:12px; border-radius:50%; background:var(--amber-primary); transform:translateX(-50%); transition:left 0.06s;"></div>
+</div>
+<div style="display:flex; justify-content:space-between; max-width:420px; margin:0 auto; font-size:0.7rem; color:var(--text-muted); font-family:var(--font-mono);">
+  <span>-50 cents (Bajo)</span>
+  <span style="color:var(--sage-green);">0 (Afinado)</span>
+  <span>+50 cents (Alto)</span>
+</div>
 
       ${stringsHtml}
     </div>
@@ -5935,7 +5939,7 @@ function restoreAutosaveIfAvailable() {
         updateBaseTuning(data.baseTuning);
       }
       state.tracks = data.tracks;
-      state.activeTrackId = state.tracks.id || null;
+state.activeTrackId = state.tracks?.id || null;
       renderTracksTCP();
       renderPianoRoll();
       showToast("🛟 Sesión anterior restaurada con éxito");
