@@ -2002,69 +2002,265 @@ async function toggleHumToMidi() {
   }
 }
 
-// 11. GRABACIÓN DE MICRÓFONO ACÚSTICO (CON PLAY/PAUSA, STOP Y MONITOREO)
+// 11. GRABACIÓN DE MICRÓFONO ACÚSTICO PRO (CONFIGURACIÓN, MEMORIA, CONTEO 5s, ALERTAS Y NORMALIZACIÓN)
 let micRecorder = null;
 let micChunks = [];
+let micCountdownTimer = null;
+let micDurationTimer = null;
+let micMaxSeconds = 180;
+let micElapsedSeconds = 0;
+let micAlertsTriggered = { p20: false, p10: false, p5: false, p1: false };
+let currentMicTakePrefix = "🎤 Voz";
 
-async function startMicRecording() {
+async function checkDeviceMemoryForRecording() {
+  const mins = Number(document.getElementById("mic-modal-max-minutes")?.value ?? document.getElementById("mic-max-minutes")?.value ?? 3);
+  const infoEl = document.getElementById("mic-modal-memory-info") || document.getElementById("mic-memory-info");
+  if (!infoEl) return true;
+
+  const neededMb = mins === 0 ? 50 : mins * 10; // ~10 MB por minuto en WAV/WebM
+  const deviceRamGb = navigator.deviceMemory || 4; // GB aproximados de RAM
+  let freeStorageMb = 2000;
+
   try {
-    initAudioEngine();
+    if (navigator.storage && navigator.storage.estimate) {
+      const est = await navigator.storage.estimate();
+      if (est.quota && est.usage !== undefined) {
+        freeStorageMb = Math.round((est.quota - est.usage) / (1024 * 1024));
+      }
+    }
+  } catch (e) {}
+
+  if (freeStorageMb < neededMb + 30 || (deviceRamGb <= 2 && mins > 10)) {
+    infoEl.style.color = "var(--danger-red)";
+    infoEl.textContent = `⚠ Memoria justa (${freeStorageMb} MB libres). Recomendado máx. ${Math.max(1, Math.floor((freeStorageMb - 30) / 10))} min.`;
+    return false;
+  }
+
+  infoEl.style.color = "var(--sage-green)";
+  infoEl.textContent = mins === 0
+    ? `💾 Memoria OK (${freeStorageMb} MB libres • Vigilancia continua activa)`
+    : `💾 Memoria suficiente (~${neededMb} MB req. / ${freeStorageMb} MB libres)`;
+  return true;
+}
+
+function startMicRecording() {
+  // Abrir primero la ventana de configuración de tipo de grabación
+  const modal = document.getElementById("mic-setup-modal");
+  if (modal) {
+    modal.classList.remove("hidden");
+    checkDeviceMemoryForRecording();
+  } else {
+    confirmAndLaunchMicCountdown();
+  }
+}
+
+function closeMicSetupModal() {
+  document.getElementById("mic-setup-modal")?.classList.add("hidden");
+}
+
+function cancelMicCountdown() {
+  if (micCountdownTimer) {
+    clearInterval(micCountdownTimer);
+    micCountdownTimer = null;
+  }
+  document.getElementById("mic-countdown-overlay")?.classList.add("hidden");
+  showToast("⏹ Conteo cancelado");
+}
+
+async function confirmAndLaunchMicCountdown() {
+  const cat = document.getElementById("mic-take-category")?.value || "🎤 Voz";
+  const detail = (document.getElementById("mic-take-custom-label")?.value || "").trim();
+  currentMicTakePrefix = detail ? `${cat} (${detail})` : cat;
+
+  const mins = Number(document.getElementById("mic-modal-max-minutes")?.value ?? 3);
+  micMaxSeconds = mins > 0 ? mins * 60 : 0;
+
+  const hasMem = await checkDeviceMemoryForRecording();
+  if (!hasMem && !confirm("⚠ El dispositivo tiene poca memoria disponible para ese tiempo. ¿Deseas continuar de todas formas?")) {
+    return;
+  }
+
+  closeMicSetupModal();
+
+  // Conteo visual llamativo de 5 segundos
+  const overlay = document.getElementById("mic-countdown-overlay");
+  const numEl = document.getElementById("mic-countdown-number");
+  const subEl = document.getElementById("mic-countdown-sub");
+
+  let count = 5;
+  if (overlay && numEl) {
+    overlay.classList.remove("hidden");
+    numEl.textContent = count;
+    numEl.style.color = "var(--amber-primary)";
+    if (subEl) subEl.textContent = `Preparando pista "${currentMicTakePrefix}"...`;
+  }
+
+  initAudioEngine();
+  const playBeep = (high) => {
+    if (!audioCtx) return;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.frequency.value = high ? 1100 : 750;
+    g.gain.setValueAtTime(0.22, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start();
+    osc.stop(audioCtx.currentTime + 0.09);
+  };
+  playBeep(false);
+
+  micCountdownTimer = setInterval(() => {
+    count--;
+    if (count > 0) {
+      if (numEl) numEl.textContent = count;
+      playBeep(false);
+    } else {
+      clearInterval(micCountdownTimer);
+      micCountdownTimer = null;
+      if (numEl) {
+        numEl.textContent = "REC";
+        numEl.style.color = "var(--danger-red)";
+      }
+      playBeep(true);
+      setTimeout(() => {
+        if (overlay) overlay.classList.add("hidden");
+        beginActualMicCapture();
+      }, 300);
+    }
+  }, 1000);
+}
+
+async function beginActualMicCapture() {
+  try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     micRecorder = new MediaRecorder(stream);
     micChunks = [];
+    micElapsedSeconds = 0;
+    micAlertsTriggered = { p20: false, p10: false, p5: false, p1: false };
+
+    const warnBanner = document.getElementById("mic-warning-banner");
+    if (warnBanner) warnBanner.classList.add("hidden");
+
     micRecorder.ondataavailable = e => { if (e.data.size > 0) micChunks.push(e.data); };
 
     micRecorder.onstop = async () => {
-      const blob = new Blob(micChunks, { type: "audio/webm" });
-      const url = URL.createObjectURL(blob);
-      const arrayBuffer = await blob.arrayBuffer();
+      clearInterval(micDurationTimer);
+      if (warnBanner) warnBanner.classList.add("hidden");
+
+      const statusEl = document.getElementById("mic-status-bar");
+      if (statusEl) statusEl.textContent = "⏳ Procesando y normalizando volumen de la toma...";
+
+      const rawBlob = new Blob(micChunks, { type: "audio/webm" });
+      let finalBlob = rawBlob;
+      let finalArrBuf = await rawBlob.arrayBuffer();
+
+      // Normalizar volumen al terminar para evitar saturación (anti-clipping)
+      const shouldNormalize = document.getElementById("mic-modal-normalize")?.checked ?? true;
+      if (shouldNormalize && audioCtx) {
+        try {
+          const decoded = await audioCtx.decodeAudioData(finalArrBuf.slice(0));
+          normalizeBufferToTargetRms(decoded, 0.22);
+          finalBlob = audioBufferToWav(decoded, 16);
+          finalArrBuf = await finalBlob.arrayBuffer();
+        } catch (normErr) {}
+      }
+
+      const url = URL.createObjectURL(finalBlob);
       const audioEl = new Audio(url);
       audioEl.preload = "auto";
-      const clipId = Date.now();
-
       audioEl.onended = () => renderMicClips();
 
+      const takeNum = state.micClips.length + state.importedAudioTracks.length + 1;
+      const takeName = `${currentMicTakePrefix} - Toma #${takeNum}`;
+
       state.micClips.push({
-        id: clipId,
-        name: `Toma Mic #${state.micClips.length + 1}`,
+        id: Date.now(),
+        name: takeName,
         url,
-        arrayBuffer,
+        arrayBuffer: finalArrBuf,
         audioEl,
         volume: 0.9,
         muted: false,
         solo: false
       });
+
       renderMicClips();
-      document.getElementById("mic-status-bar").textContent = "Toma lista • Puedes darle Play, enviarla a Pista o grabar otra encima";
+      if (statusEl) statusEl.textContent = `✅ Lista: "${takeName}" ${shouldNormalize ? "(Normalizada)" : ""}`;
+      showToast(`🎙 Toma guardada: ${takeName}`);
     };
 
-    micRecorder.start();
+    micRecorder.start(1000);
     document.getElementById("btn-mic-rec").disabled = true;
     document.getElementById("btn-mic-stop").disabled = false;
-    document.getElementById("mic-status-bar").textContent = "🔴 Grabando... 🎧 Usa audífonos para evitar acople";
 
-    // Si está marcada la casilla "Escuchar pistas al grabar", reproducir todas las pistas activas (respetando Mute y Solo)
-    if (document.getElementById("mic-monitor-tracks")?.checked) {
-      if (!state.isPlaying) {
-        state.currentStep = 0;
-        togglePlayPause();
-      } else {
-        syncAndPlayImportedAudios();
-      }
+    // Reproducir pistas de fondo si está activado (si las pistas terminan, la grabación NO se detiene)
+    const monitorBg = document.getElementById("mic-modal-monitor")?.checked ?? true;
+    if (monitorBg) {
+      state.currentStep = 0;
+      syncAndPlayImportedAudios();
     }
+
+    // Vigilancia segundo a segundo (Alertas al restar 20%, 10%, 5% y 1%)
+    micDurationTimer = setInterval(() => {
+      micElapsedSeconds++;
+      const statusEl = document.getElementById("mic-status-bar");
+      const m = String(Math.floor(micElapsedSeconds / 60)).padStart(2, "0");
+      const s = String(micElapsedSeconds % 60).padStart(2, "0");
+
+      if (micMaxSeconds > 0) {
+        const remaining = Math.max(0, micMaxSeconds - micElapsedSeconds);
+        const remPct = (remaining / micMaxSeconds) * 100;
+        const rm = String(Math.floor(remaining / 60)).padStart(2, "0");
+        const rs = String(remaining % 60).padStart(2, "0");
+
+        if (statusEl) statusEl.textContent = `🔴 REC ${m}:${s} • Resta ${rm}:${rs} (${Math.ceil(remPct)}%)`;
+
+        if (remPct <= 1 && !micAlertsTriggered.p1) {
+          micAlertsTriggered.p1 = true;
+          triggerMicTimeWarning("⚠️ ¡QUEDA SOLO 1% DEL TIEMPO! Finalizando en segundos...", "#d94e4e");
+        } else if (remPct <= 5 && !micAlertsTriggered.p5) {
+          micAlertsTriggered.p5 = true;
+          triggerMicTimeWarning("🚨 ¡ATENCIÓN! Resta solo un 5% del tiempo máximo", "#d94e4e");
+        } else if (remPct <= 10 && !micAlertsTriggered.p10) {
+          micAlertsTriggered.p10 = true;
+          triggerMicTimeWarning("🟠 Aviso: Resta un 10% del tiempo estimado", "#c85a32");
+        } else if (remPct <= 20 && !micAlertsTriggered.p20) {
+          micAlertsTriggered.p20 = true;
+          triggerMicTimeWarning("🟡 Aviso: Resta un 20% del tiempo de grabación", "#e88d38");
+        }
+
+        if (remaining <= 0) {
+          stopMicRecording();
+        }
+      } else {
+        if (statusEl) statusEl.textContent = `🔴 REC ${m}:${s} (Modo libre • Memoria OK)`;
+      }
+    }, 1000);
   } catch (err) {
     showToast("⚠ No se pudo acceder al micrófono. Revisa los permisos.");
   }
 }
 
+function triggerMicTimeWarning(msg, bgColor) {
+  const warnBanner = document.getElementById("mic-warning-banner");
+  if (warnBanner) {
+    warnBanner.textContent = msg;
+    warnBanner.style.background = bgColor;
+    warnBanner.style.color = "#fff";
+    warnBanner.classList.remove("hidden");
+  }
+  showToast(msg);
+}
+
 function stopMicRecording() {
+  clearInterval(micDurationTimer);
   if (micRecorder && micRecorder.state !== "inactive") {
     micRecorder.stop();
     micRecorder.stream.getTracks().forEach(t => t.stop());
   }
-  if (state.isPlaying) {
-    stopTransport();
-  }
+  // Detener pistas de acompañamiento si estaban sonando
+  pauseImportedAudios();
   document.getElementById("btn-mic-rec").disabled = false;
   document.getElementById("btn-mic-stop").disabled = true;
 }
@@ -2100,16 +2296,16 @@ function renderMicClips() {
 
     return `
     <div class="mic-clip-item" style="opacity:${isEffectivelyMuted ? "0.52" : "1"}; flex-wrap:wrap; gap:0.35rem;">
-      <span>🎙 ${c.name}</span>
+      <strong>${c.name}</strong>
       <div style="display:flex; gap:0.25rem; flex-wrap:wrap; align-items:center;">
         <button class="btn-xs btn-secondary-warm" onclick="toggleMicClipPlayPause(${c.id})" title="${isPlayingClip ? "Pausar" : "Reproducir"}">
           ${isPlayingClip ? "⏸" : "▶"}
         </button>
         <button class="btn-xs btn-secondary-warm" onclick="stopMicClipPlayback(${c.id})" title="Detener e ir al inicio">⏹</button>
-        <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Subir a la lista de pistas con control de volumen">+ Pista</button>
+        <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Subir a la lista de pistas con volumen">+ Pista</button>
         <button class="ms-btn ${c.muted ? "mute-on" : ""}" onclick="toggleMicClipMute(${c.id})" title="Mute (M)">M</button>
         <button class="ms-btn ${c.solo ? "solo-on" : ""}" onclick="toggleMicClipSolo(${c.id})" title="Solo (S)">S</button>
-        <a class="btn-xs btn-secondary-warm" href="${c.url}" download="${c.name}.webm" title="Descargar toma">⬇</a>
+        <a class="btn-xs btn-secondary-warm" href="${c.url}" download="${c.name}.wav" title="Descargar toma">⬇</a>
         <button class="ms-btn" onclick="deleteMicClip(${c.id})" title="Eliminar grabación">✕</button>
       </div>
     </div>`;
@@ -2126,7 +2322,7 @@ function promoteMicClipToTrack(id) {
 
   state.importedAudioTracks.push({
     id: Date.now() + Math.floor(Math.random() * 9999),
-    name: `${clip.name} (Voz/Mic)`,
+    name: clip.name,
     url: clip.url,
     arrayBuffer: clip.arrayBuffer.slice(0),
     audioEl,

@@ -261,10 +261,29 @@
           <label class="checkbox-inline small-text">
             <input type="checkbox" id="mic-monitor-tracks" checked /> Escuchar pistas al grabar 🎧 <em>(Usa audífonos)</em>
           </label>
+          <label class="checkbox-inline small-text" style="margin-top:0.25rem;">
+            <input type="checkbox" id="mic-normalize-check" checked /> Normalizar volumen al terminar (anti-saturación)
+          </label>
+
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem; margin-top:0.4rem;">
+            <label for="mic-max-minutes" class="small-label">Tiempo máx. estimado:</label>
+            <select id="mic-max-minutes" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.78rem;" onchange="checkDeviceMemoryForRecording()">
+              <option value="1">1 minuto (~10 MB)</option>
+              <option value="3" selected>3 minutos (~30 MB)</option>
+              <option value="5">5 minutos (~50 MB)</option>
+              <option value="10">10 minutos (~100 MB)</option>
+              <option value="20">20 minutos (~200 MB)</option>
+              <option value="30">30 minutos (~300 MB)</option>
+              <option value="0">Sin límite (según memoria)</option>
+            </select>
+          </div>
+          <div id="mic-memory-info" class="small-label" style="color:var(--sage-green); margin-top:0.2rem;">💾 Memoria verificada y lista</div>
+
           <div class="mic-btn-row">
             <button id="btn-mic-rec" class="btn-danger btn-xs" onclick="startMicRecording()">🔴 Grabar Voz/Inst</button>
             <button id="btn-mic-stop" class="btn-secondary-warm btn-xs" onclick="stopMicRecording()" disabled>⏹ Parar</button>
           </div>
+          <div id="mic-warning-banner" class="hidden" style="padding:0.45rem 0.6rem; border-radius:6px; font-weight:700; font-size:0.8rem; text-align:center; margin-bottom:0.4rem;"></div>
           <div id="mic-status-bar" class="mic-status">Micrófono listo</div>
           <div id="mic-clips-container" class="mic-clips-list"></div>
                     <hr class="warm-divider" />
@@ -965,6 +984,62 @@
 
     <div style="text-align:right; margin-top:1.2rem;">
       <button class="btn-primary-warm" onclick="closeFullUserGuideModal(); switchView('studio');">🎹 Ir al Estudio DAW</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PREVIO A GRABAR VOZ / INSTRUMENTO -->
+<div id="mic-setup-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeMicSetupModal()" style="z-index: 9998;">
+  <div class="modal-box" style="max-width: 440px;">
+    <div class="modal-header">
+      <h3>🎙 Configurar Toma Acústica</h3>
+      <button class="btn-icon" onclick="closeMicSetupModal()">✕</button>
+    </div>
+
+    <div class="form-stack">
+      <div>
+        <label class="small-label" style="color:var(--amber-primary); font-weight:700;">1. Tipo de grabación (Prefijo de la pista):</label>
+        <select id="mic-take-category" class="warm-select full-width" style="margin-top:0.25rem;">
+          <option value="🎤 Voz">🎤 Voz (Canto / Recitado / Coro)</option>
+          <option value="🎸 Cuerdas">🎸 Cuerdas (Charango / Guitarra / Cuatro / Oud)</option>
+          <option value="🌬 Viento">🌬 Viento (Quena / Zampoña / Trutruka / Flauta)</option>
+          <option value="🥁 Percusión">🥁 Percusión (Kultrún / Bombo / Cajón / Tabla)</option>
+          <option value="🔔 Idiófono">🔔 Idiófono (Trompe / Kalimba / Handpan / Marimba)</option>
+          <option value="🎛 Mixta">🎛 Mixta (Ensayo grupal / Ambiente)</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="small-label">2. Nombre o detalle opcional (ej: Charango, Estribillo):</label>
+        <input type="text" id="mic-take-custom-label" class="warm-input full-width" placeholder="Opcional (ej: Quena Sol, Voz Principal)" />
+      </div>
+
+      <div style="background:var(--bg-deep); padding:0.65rem; border-radius:8px; border:1px solid var(--border-warm);">
+        <label class="checkbox-inline small-text">
+          <input type="checkbox" id="mic-modal-monitor" checked /> Escuchar pistas al grabar 🎧 <em>(Usa audífonos)</em>
+        </label>
+        <label class="checkbox-inline small-text" style="margin-top:0.35rem;">
+          <input type="checkbox" id="mic-modal-normalize" checked /> Normalizar volumen al terminar (anti-saturación)
+        </label>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem; margin-top:0.5rem;">
+          <label for="mic-modal-max-minutes" class="small-label">Tiempo máx.:</label>
+          <select id="mic-modal-max-minutes" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.78rem;" onchange="checkDeviceMemoryForRecording()">
+            <option value="1">1 minuto (~10 MB)</option>
+            <option value="3" selected>3 minutos (~30 MB)</option>
+            <option value="5">5 minutos (~50 MB)</option>
+            <option value="10">10 minutos (~100 MB)</option>
+            <option value="20">20 minutos (~200 MB)</option>
+            <option value="30">30 minutos (~300 MB)</option>
+            <option value="0">Sin límite (según memoria)</option>
+          </select>
+        </div>
+        <div id="mic-modal-memory-info" class="small-label" style="color:var(--sage-green); margin-top:0.3rem;">💾 Memoria verificada y lista</div>
+      </div>
+
+      <div style="display:flex; gap:0.5rem; justify-content:flex-end; margin-top:0.4rem;">
+        <button class="btn-secondary-warm" onclick="closeMicSetupModal()">Cancelar</button>
+        <button class="btn-danger" onclick="confirmAndLaunchMicCountdown()">🔴 Iniciar Conteo (5s)</button>
+      </div>
     </div>
   </div>
 </div>
