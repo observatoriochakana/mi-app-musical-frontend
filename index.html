@@ -150,6 +150,8 @@
         <input type="file" id="load-ethno-input" accept=".ethno,.json,.rpp,.mid,.midi,.wav,.mp3,.flac,.ogg,.m4a" multiple style="display:none" onchange="importProjectFileEthno(this.files)" />
         <button class="btn-secondary-warm btn-sm" onclick="document.getElementById('load-ethno-input').click()" title="Abrir proyecto .ethno, REAPER (.rpp), MIDI (.mid) o Stems de otros DAWs">📂 Abrir Proyecto / DAW</button>
                 <button class="btn-primary-warm btn-sm" onclick="openExportModal()" title="Abrir opciones de exportación Master">⬇ Exportar Master</button>
+                <button class="transport-btn" onclick="exportSessionTechnicalSheet()" title="Descargar resumen técnico de esta sesión (BPM, escala, instrumentos, FX y marcadores)">📄 Ficha Sesión</button>
+                <button id="btn-stage-mode" class="transport-btn" onclick="toggleStagePerformanceMode()" title="Ocultar edición profunda para tocar en vivo sin distracciones">🎭 Modo Escenario</button>
                 <button id="btn-master-tape-rec" class="transport-btn" onclick="toggleMasterTapeRecording()" title="Grabar todo lo que suena en vivo (Bordones, Base Rítmica, Teclado y Pistas)">📼 Grabar En Vivo</button>
                 <button class="transport-btn" onclick="openCommunityModal('sesiones')">🌍 Sesiones Abiertas</button>
                 <button class="transport-btn" onclick="openShareSessionModal()">📤 Compartir Sesión</button>
@@ -364,6 +366,14 @@
     </div>
 
     <!-- ÁREA DE CINTA MULTIPISTA INTERACTIVA -->
+             <div class="desktop-only-btn" style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.65rem; background:var(--bg-deep); padding:0.45rem 0.65rem; border-radius:8px; border:1px solid var(--border-warm);">
+          <span class="small-label" style="color:var(--amber-primary); font-weight:700;">🎼 Estructura en Vivo:</span>
+          <button class="btn-xs btn-secondary-warm" onclick="triggerLiveArrangementSection('intro')">🌬 Intro</button>
+          <button class="btn-xs btn-secondary-warm" onclick="triggerLiveArrangementSection('verse')">🌿 Verso</button>
+          <button class="btn-xs btn-primary-warm" onclick="triggerLiveArrangementSection('climax')">🔥 Clímax</button>
+          <button class="btn-xs btn-secondary-warm" onclick="triggerLiveArrangementSection('outro')">🌅 Final</button>
+        </div>
+
     <div id="multitrack-lane-container" class="pianoroll-scroll-wrapper" style="padding: 1rem; display:flex; flex-direction:column; gap:0.75rem;">
       <p class="muted-text">Cargando cinta multipista...</p>
     </div>
@@ -431,6 +441,12 @@
         <button class="btn-xs btn-secondary-warm" onclick="applyMasterChainPreset('canon')" title="Reverb amplia y eco">🏔 Cañón</button>
         <button class="btn-xs btn-secondary-warm" onclick="applyMasterChainPreset('cosmic')" title="Shimmer + Cinta">🌌 432Hz</button>
         <button class="btn-xs btn-danger" onclick="applyMasterChainPreset('reset')" title="Dejar todo en 0">🔄 0</button>
+      </div>
+
+            <div style="display:flex; gap:0.3rem; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.35rem 0.5rem; border-radius:6px; border:1px solid var(--border-warm); margin-bottom:0.2rem;">
+        <button id="btn-fx-automation-rec" class="btn-xs btn-secondary-warm" onclick="toggleFxAutomationRecord()" title="Graba mientras mueves perillas de efectos en reproducción">✍️ Grabar FX</button>
+        <button id="btn-fx-automation-read" class="btn-xs btn-primary-warm" onclick="toggleFxAutomationRead()" title="Leer movimientos grabados automáticamente">▶ Leer FX: ON</button>
+        <button class="btn-xs btn-danger" onclick="clearFxAutomationData()" title="Borrar automatización grabada">🗑</button>
       </div>
 
         </div>
@@ -961,25 +977,114 @@
     <!-- ACORDEÓN 3: EJEMPLOS Y RECETAS PRÁCTICAS DE ESTUDIO -->
     <div onclick="toggleGuideAccordion('guide-recipes-body', 'guide-recipes-arrow')" style="color:var(--sage-green); margin:0.6rem 0; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.65rem 0.9rem; border-radius:8px; border:1px solid #49875d; font-weight:700;">
       <span>💡 3. Recetas y Ejemplos Prácticos de Producción (Trucos Pro)</span>
+          <div class="desktop-only-btn" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.45rem;">
+      <span class="small-label">Guarda tu combinación actual de Bordones, Escala y FX como receta reutilizable:</span>
+      <button class="btn-xs btn-primary-warm" onclick="saveCurrentStudioAsUserRecipe()">💾 Guardar Mezcla Actual como Mi Receta</button>
+    </div>
+
       <span id="guide-recipes-arrow">▼</span>
     </div>
-    <div id="guide-recipes-body" class="guide-searchable-section" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:0.75rem; margin-bottom:0.8rem;">
-      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green);">
-        <h4 style="color:var(--sage-green);">🌀 Ejemplo 1: Batimento Binaural en Bordón</h4>
-        <p class="muted-text" style="font-size:0.8rem;">Enciende el <strong>Bordón #1</strong> con <em>Didgeridoo</em> o <em>Sitar</em> en <strong>D2</strong> a <strong>0 cents</strong> (Pan <strong>-0.4</strong>). Añade el <strong>Bordón #2</strong> igual en <strong>D2</strong> pero súbelo a <strong>+7 cents</strong> (Pan <strong>+0.4</strong>). Crearás una pulsación orgánica hipnótica estilo Tambura o Siku.</p>
+
+    <div id="guide-recipes-body" class="guide-searchable-section" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:0.75rem; margin-bottom:0.8rem; max-height: 360px; overflow-y: auto; padding-right: 0.35rem; border: 1px solid var(--border-warm); border-radius: 8px; padding: 0.6rem; background: rgba(13, 11, 10, 0.45);">
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--sage-green);">🌀 1. Batimento Binaural en Bordón</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Enciende <strong>Bordón #1</strong> con <em>Didgeridoo</em> en <strong>D2</strong> a <strong>0 cents</strong> (Pan <strong>-0.4</strong>) y <strong>Bordón #2</strong> igual en <strong>D2</strong> a <strong>+7 cents</strong> (Pan <strong>+0.4</strong>) para crear una pulsación orgánica hipnótica.</p>
+        </div>
+        <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('binaural')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
       </div>
-      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green);">
-        <h4 style="color:var(--sage-green);">🏔 Ejemplo 2: Arquitectura de 3 Capas</h4>
-        <p class="muted-text" style="font-size:0.8rem;"><strong>1. Tierra:</strong> Bordón <em>Trutruka</em> continuo en D2 (Reverb 15%).<br><strong>2. Cuerpo:</strong> Bordón <em>Trompe</em> en D3, armonía 1+5ª, <strong>Pulso 6/8</strong>.<br><strong>3. Cielo:</strong> <em>Quena</em> o <em>Ocarina</em> improvisando con Preset Master <strong>🏔 Cañón</strong> + <strong>🍃 Brisa del Valle</strong>.</p>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--sage-green);">🏔 2. Arquitectura de 3 Capas</h4>
+          <p class="muted-text" style="font-size:0.8rem;"><strong>Tierra:</strong> <em>Trutruka</em> continua en D2. <strong>Cuerpo:</strong> <em>Trompe</em> en D3, armonía 1+5ª, <strong>Pulso 6/8</strong>. <strong>Cielo:</strong> <em>Quena</em> con Reverb <strong>🏔 Cañón</strong> + <strong>🍃 Brisa del Valle</strong>.</p>
+        </div>
+        <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('three_layers')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
       </div>
-      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green);">
-        <h4 style="color:var(--sage-green);">🎯 Ejemplo 3: Auto-Tune Natural vs. Moderno</h4>
-        <p class="muted-text" style="font-size:0.8rem;"><strong>Canto Folclórico / Quena:</strong> Intensidad <strong>35%</strong> y Velocidad <strong>130 ms</strong> (respeta vibratos y glissandos).<br><strong>Folktrónica / Trap Andino:</strong> Intensidad <strong>100%</strong> y Velocidad <strong>15 ms</strong> en escala <em>Pentatónica Menor</em> a <strong>432 Hz</strong>.</p>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--sage-green);">🎯 3. Auto-Tune Natural vs. Moderno</h4>
+          <p class="muted-text" style="font-size:0.8rem;"><strong>Natural (35% • 130ms):</strong> respeta vibratos y glissandos de voz o quena. <strong>Moderno (100% • 15ms):</strong> efecto folktrónica en <em>Pentatónica Menor</em> a <strong>432 Hz</strong>.</p>
+        </div>
+        <div class="desktop-only-btn mt-sm" style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+          <button class="btn-xs btn-secondary-warm" onclick="applyManualRecipeToStudio('autotune_folk')">🌿 Natural (35%)</button>
+          <button class="btn-xs btn-primary-warm" onclick="applyManualRecipeToStudio('autotune_modern')">⚡ Moderno (100%)</button>
+        </div>
       </div>
-      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green);">
-        <h4 style="color:var(--sage-green);">📱➡💻 Ejemplo 4: Flujo Teléfono a PC</h4>
-        <p class="muted-text" style="font-size:0.8rem;">Graba una idea con tu instrumento real en el celular usando <strong>🔴 Grabar Voz/Inst</strong> (conteo 5s), recorta silencios con <strong>✂</strong> y pulsa <strong>☁️</strong>. Luego abre tu PC, pulsa <strong>📥 Toma Móvil</strong>, aplica <strong>⚖️ Auto-Balance</strong> y exporta en <strong>WAV 24-bit</strong>.</p>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--sage-green);">📱➡💻 4. Flujo Teléfono a PC</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Graba en el celular con <strong>🔴 Grabar Voz/Inst</strong>, recorta silencios con <strong>✂</strong> y pulsa <strong>☁️</strong>. En tu PC pulsa <strong>📥 Toma Móvil</strong>, aplica <strong>⚖️ Auto-Balance</strong> y exporta en <strong>WAV 24-bit</strong>.</p>
+        </div>
+        <button class="btn-xs btn-secondary-warm desktop-only-btn mt-sm" onclick="closeFullUserGuideModal(); switchView('studio'); fetchLatestMobileTakeFromCloud();" style="align-self:flex-start;">📥 Recibir Toma Móvil</button>
       </div>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--amber-primary); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--amber-primary);">🥁 5. Polirritmia Hipnótica 6/8 vs 4/4</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Cruza un ciclo de <strong>12 pasos (6/8)</strong> en <em>Kultrún</em> contra un ciclo de <strong>16 pasos (4/4)</strong> en <em>Kalimba</em> y <em>Contrabajo</em>. Cada 48 pasos ambos pulsos vuelven a encontrarse.</p>
+        </div>
+        <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('polyrhythm')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
+      </div>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--amber-primary); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--amber-primary);">🕌 6. Trance Sufi Microtonal (Maqam Hijaz)</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Configura escala <strong>Maqam Hijaz</strong> con microtonos árabes, bordón de <em>Oud</em> en D2, <em>Duduk</em> con <strong>✨ Shimmer</strong> y <em>Tabla</em> en <strong>7/8</strong>.</p>
+        </div>
+        <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('sufi_maqam')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
+      </div>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--amber-primary); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--amber-primary);">💧 7. Dub Acuático (Metawe &amp; Udú)</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Percusión de greda y barro (<em>Metawe</em> + <em>Udú</em>) a <strong>84 BPM</strong> con <strong>Delay 1/8 puntillo</strong>, <strong>Auto-Wah</strong> sutil y paisaje natural <strong>💧 Arroyo Andino</strong>.</p>
+        </div>
+        <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('aquatic_dub')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
+      </div>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--amber-primary); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--amber-primary);">🗿 8. Ritual Megalítico (110 Hz)</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Calibra la afinación ancestral de <strong>Cámara Megalítica (110 Hz)</strong> con <em>Didgeridoo</em>, <em>Ocarina de Barro</em>, <em>Pifilka</em> y ambiente de <strong>🔥 Fogata Nocturna</strong>.</p>
+        </div>
+        <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('megalithic_110')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
+      </div>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--amber-primary); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--amber-primary);">🪷 9. Raga Nocturno (Sitar &amp; Tabla)</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Escala microtonal <strong>Raga Bhairav</strong> a <strong>432 Hz</strong> con bordón de <em>Sitar</em> (Acorde 1-5-8), melodía de <em>Erhu</em> y pulso de <em>Tabla</em>.</p>
+        </div>
+        <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('raga_night')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
+      </div>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--amber-primary); display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:var(--amber-primary);">🎙 10. Sesión Íntima Tiny Desk</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Prepara el estudio para grabar tu voz e instrumento acústico en vivo: <em>Charango</em> + <em>Cajón Peruano</em> + <em>Contrabajo</em> con sala <strong>🎙 Tiny Desk Puro</strong>.</p>
+        </div>
+        <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('tinydesk_live')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
+      </div>
+
+            <div class="tape-lane-card guide-card-item" style="border-left:4px solid #82c498; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:#8ee0aa;">❄️ 11. Flujo REAPER: Congelar &amp; Grupos</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Agrupa tus tambores en <strong>📁 Grupo Percusión</strong> para controlarlos con un clic, y pulsa <strong>❄️ Congelar</strong> en los bordones pesados para liberar procesador sin perder calidad.</p>
+        </div>
+        <button class="btn-xs btn-secondary-warm desktop-only-btn mt-sm" onclick="closeFullUserGuideModal(); switchView('studio');" style="align-self:flex-start;">🎹 Probar en Estudio</button>
+      </div>
+
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid #82c498; display:flex; flex-direction:column; justify-content:space-between;">
+        <div>
+          <h4 style="color:#8ee0aa;">✍️ 12. Automatización de Efectos en Vivo</h4>
+          <p class="muted-text" style="font-size:0.8rem;">Pulsa <strong>✍️ Grabar FX</strong> en el panel derecho, dale a <strong>▶ Play</strong> y sube poco a poco el <strong>✨ Shimmer</strong> o el <strong>🏔 Eco Espacial</strong> en el final de una frase. El estudio memorizará y repetirá tu movimiento.</p>
+        </div>
+        <button class="btn-xs btn-secondary-warm desktop-only-btn mt-sm" onclick="closeFullUserGuideModal(); switchView('studio');" style="align-self:flex-start;">🎚 Ir al FX Rack</button>
+      </div>
+
     </div>
 
     <!-- ACORDEÓN 4: DICCIONARIO COMPLETO DE SÍMBOLOS E ÍCONOS -->
@@ -993,6 +1098,10 @@
       <div class="fs-item guide-card-item"><span><strong>⚡ / 🔴</strong></span><span class="muted-text">Idea Rápida 1 toque / Grabar con conteo 5s</span></div>
       <div class="fs-item guide-card-item"><span><strong>🔁 / ⏱</strong></span><span class="muted-text">Loop continuo / Metrónomo o Duración</span></div>
       <div class="fs-item guide-card-item"><span><strong>M / S / FX</strong></span><span class="muted-text">Mute (Silenciar), Solo (Aislar) y FX Canal</span></div>
+      <div class="fs-item guide-card-item"><span><strong>❄️ / 🔥</strong></span><span class="muted-text">Congelar Pista (Ahorro CPU) / Descongelar</span></div>
+      <div class="fs-item guide-card-item"><span><strong>📁 / ★</strong></span><span class="muted-text">Carpeta Bus de Grupo / Toma Activa (Comping)</span></div>
+      <div class="fs-item guide-card-item"><span><strong>✍️ / 📄 / 🎭</strong></span><span class="muted-text">Automatizar FX / Ficha Técnica / Modo Escenario</span></div>
+      <div class="fs-item guide-card-item"><span><strong>📏 / Ø</strong></span><span class="muted-text">Normalizar Pista / Invertir Fase (180°)</span></div>
       <div class="fs-item guide-card-item"><span><strong>🎯 / ⚖️</strong></span><span class="muted-text">Auto-Tune Pro / Auto-Balance de Mezcla</span></div>
       <div class="fs-item guide-card-item"><span><strong>✂ / ↔ ms</strong></span><span class="muted-text">Recortar silencios / Ajustar latencia ms</span></div>
       <div class="fs-item guide-card-item"><span><strong>🚩 / 🎶</strong></span><span class="muted-text">Marcar momento / Insertar Ornamento</span></div>

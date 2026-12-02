@@ -976,7 +976,16 @@ function toggleMidiRecord() {
   }
 }
 
+function triggerVisualBeatPulse(isAccent) {
+  const bar = document.querySelector(".transport-bar");
+  if (!bar) return;
+  const cls = isAccent ? "beat-pulse-accent" : "beat-pulse-soft";
+  bar.classList.add(cls);
+  setTimeout(() => bar.classList.remove(cls), 110);
+}
+
 function playMetronomeClick(isAccent) {
+  triggerVisualBeatPulse(isAccent);
   if (!audioCtx || !state.isMetronomeOn) return;
   const osc = audioCtx.createOscillator();
   const gain = audioCtx.createGain();
@@ -988,6 +997,7 @@ function playMetronomeClick(isAccent) {
   osc.start();
   osc.stop(audioCtx.currentTime + 0.06);
 }
+
 
 function updateTotalStepsFromLongestTrack() {
   const stepSec = 60 / state.bpm / 4;
@@ -1057,6 +1067,8 @@ function startSequencerLoop() {
       });
 
     });
+
+    applyFxAutomationAtStep(state.currentStep);
 
     updateTimecodeUI();
     updatePianoRollCursor()
@@ -1134,6 +1146,7 @@ function renderTracksTCP() {
   const container = document.getElementById("tracks-list");
   if (!container) return;
   container.innerHTML = "";
+    renderBusFoldersBar(container);
 
   state.tracks.forEach(track => {
     if (!track.fx) track.fx = { reverb: 0, delay: 0, echo: 0, autotune: 0, autowah: false, flanger: false };
@@ -1187,6 +1200,18 @@ function renderTracksTCP() {
           <input type="range" min="-1" max="1" step="0.1" value="${track.pan}"
             oninput="updateTrackMix(${track.id}, 'pan', this.value)" style="width: 62%;" />
         </div>
+
+        <div class="fader-pan-row" style="margin-top:0.25rem;">
+          <span>📁 Grupo / Bus:</span>
+          <select class="warm-select" style="padding:0.1rem 0.3rem; font-size:0.72rem;" onchange="setTrackBusGroup(${track.id}, this.value)">
+            <option value="" ${!track.busGroup ? "selected" : ""}>Sin agrupar</option>
+            <option value="🥁 Percusión" ${track.busGroup === "🥁 Percusión" ? "selected" : ""}>🥁 Percusión</option>
+            <option value="🌬 Vientos" ${track.busGroup === "🌬 Vientos" ? "selected" : ""}>🌬 Vientos</option>
+            <option value="🎸 Cuerdas" ${track.busGroup === "🎸 Cuerdas" ? "selected" : ""}>🎸 Cuerdas</option>
+            <option value="🌬 Bordones" ${track.busGroup === "🌬 Bordones" ? "selected" : ""}>🌬 Bordones</option>
+          </select>
+        </div>
+
 
              <div class="fader-pan-row" style="margin-top:0.25rem;">
        <span>Ciclo Polirritmia:</span>
@@ -1544,6 +1569,9 @@ function renderPianoRoll() {
             <button class="btn-xs btn-secondary-warm" onclick="auditionInstrument(${track.instrumentId})" title="Escuchar instrumento">🔊</button>
             <button class="btn-xs btn-secondary-warm" onclick="humanizeActiveTrack()" title="Humanizar dinámica">🌿</button>
             <button class="btn-xs btn-secondary-warm" onclick="insertAncestralOrnamentToTrack(${track.id})" title="Insertar frase u ornamento tradicional según el instrumento">🎶 Ornamento</button>
+                        <button class="btn-xs ${track.isFrozen ? "btn-primary-warm" : "btn-secondary-warm"}" onclick="toggleTrackFreeze(${track.id})" title="${track.isFrozen ? "Descongelar pista para volver a editar notas/FX" : "Congelar pista a audio ligero (Ahorro extremo de CPU estilo REAPER)"}">
+              ${track.isFrozen ? "🔥 Descongelar" : "❄️ Congelar"}
+            </button>
             <button class="btn-xs btn-danger" onclick="clearActiveTrackNotes()" title="Limpiar notas">🗑</button>
           </div>
         </div>
@@ -2607,12 +2635,23 @@ function renderMicClips() {
     return `
     <div class="mic-clip-item" style="opacity:${isEffectivelyMuted ? "0.52" : "1"}; flex-wrap:wrap; gap:0.35rem;">
       <strong>${c.name}</strong>
+            ${Array.isArray(c.takes) && c.takes.length > 1 ? `
+        <div style="width:100%; display:flex; gap:0.25rem; flex-wrap:wrap; margin-top:0.2rem;">
+          ${c.takes.map((tk, tIdx) => `
+            <button class="btn-xs ${tIdx === (c.activeTakeIdx || 0) ? "btn-primary-warm" : "btn-secondary-warm"}"
+              onclick="switchMicClipTake(${c.id}, ${tIdx})" title="Seleccionar esta toma">
+              ${tIdx === (c.activeTakeIdx || 0) ? "★ " : ""}Toma ${tIdx + 1}
+            </button>
+          `).join("")}
+        </div>` : ""}
+
       ${Array.isArray(c.markers) && c.markers.length > 0 ? `<div style="width:100%; display:flex; gap:0.25rem; flex-wrap:wrap; margin-top:0.2rem;">${c.markers.map(mk => `<button class="btn-xs btn-secondary-warm" onclick="jumpMicClipToMarker(${c.id}, ${mk.sec})">🚩 ${mk.label}</button>`).join("")}</div>` : ""}
       <div style="display:flex; gap:0.25rem; flex-wrap:wrap; align-items:center;">
         <button class="btn-xs btn-secondary-warm" onclick="toggleMicClipPlayPause(${c.id})" title="${isPlayingClip ? "Pausar" : "Reproducir"}">
           ${isPlayingClip ? "⏸" : "▶"}
         </button>
         <button class="btn-xs btn-secondary-warm" onclick="stopMicClipPlayback(${c.id})" title="Detener e ir al inicio">⏹</button>
+                <button class="btn-xs btn-secondary-warm" onclick="recordAdditionalTakeForClip(${c.id})" title="Grabar otra toma alternativa dentro de este mismo clip">+ Toma</button>
         <button class="btn-xs btn-secondary-warm" onclick="trimSilenceFromMicClip(${c.id})" title="Recortar silencios de inicio y fin">✂</button>
              <button class="btn-xs btn-secondary-warm" onclick="applyVocalAutoTuneToMicClip(${c.id})" title="Aplicar Auto-Tune modificable a esta grabación de voz">🎯</button>
         <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Subir a la lista de pistas con volumen">+ Pista</button>
@@ -2898,7 +2937,9 @@ function renderImportedAudioList() {
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:135px; font-weight:600;" title="${item.name}">🎵 ${item.name}</span>
         <div style="display:flex; gap:0.25rem;">
-          <button class="ms-btn ${item.muted ? "mute-on" : ""}" onclick="toggleImportedAudioMute(${item.id})" title="Mute (M)">M</button>
+                  <button class="ms-btn" onclick="normalizeSingleImportedTrack(${item.id})" title="Normalizar volumen óptimo de esta pista (REAPER Normalize)">📏</button>
+          <button class="ms-btn ${item.phaseInverted ? "mute-on" : ""}" onclick="toggleImportedAudioPhase(${item.id})" title="Invertir Fase / Polaridad (Ø)">Ø</button>  
+        <button class="ms-btn ${item.muted ? "mute-on" : ""}" onclick="toggleImportedAudioMute(${item.id})" title="Mute (M)">M</button>
           <button class="ms-btn ${item.solo ? "solo-on" : ""}" onclick="toggleImportedAudioSolo(${item.id})" title="Solo (S)">S</button>
           <button class="ms-btn" onclick="removeImportedAudio(${item.id})" title="Quitar">✕</button>
         </div>
@@ -7454,4 +7495,688 @@ async function applyVocalAutoTuneToMicClip(clipId) {
   } catch (err) {
     showToast("⚠ No se pudo procesar el Auto-Tune en este audio.");
   }
+}
+
+// ==========================================================================
+// APLICAR RECETAS DEL MANUAL INTERACTIVO EN ESTUDIO (100% EDITABLES)
+// ==========================================================================
+// ==========================================================================
+// APLICAR RECETAS DEL MANUAL INTERACTIVO EN ESTUDIO (100% EDITABLES)
+// ==========================================================================
+function applyManualRecipeToStudio(recipeKey) {
+  initAudioEngine();
+  closeFullUserGuideModal();
+  switchView("studio");
+  pushUndoState();
+
+  if (Array.isArray(droneVoicesList)) {
+    droneVoicesList.forEach(d => stopDroneVoiceEngine(d.id));
+  }
+
+  if (recipeKey === "binaural") {
+    droneVoicesList = [
+      { id: Date.now() + 1, active: false, instrumentId: 12, rootMidi: 38, harmony: "root", detuneCents: 0, pulseMode: "continuous", targetDurationSec: 60, volume: 0.55, pan: -0.4, reverb: 0.25, echo: 0.1, _timer: null },
+      { id: Date.now() + 2, active: false, instrumentId: 12, rootMidi: 38, harmony: "root", detuneCents: 7, pulseMode: "continuous", targetDurationSec: 60, volume: 0.55, pan: 0.4, reverb: 0.25, echo: 0.1, _timer: null }
+    ];
+    switchEditorTab("drones");
+    renderDroneVoicesConsole();
+    startDroneVoiceEngine(droneVoicesList[0].id);
+    startDroneVoiceEngine(droneVoicesList[1].id);
+    renderDroneVoicesConsole();
+    showToast("🌀 Batimento Binaural cargado (0 vs +7 cents). ¡Modifica instrumentos o cents a tu gusto!");
+  } else if (recipeKey === "three_layers") {
+    droneVoicesList = [
+      { id: Date.now() + 10, active: false, instrumentId: 3, rootMidi: 38, harmony: "root", detuneCents: 0, pulseMode: "continuous", targetDurationSec: 60, volume: 0.55, pan: 0, reverb: 0.15, echo: 0, _timer: null },
+      { id: Date.now() + 11, active: false, instrumentId: 1, rootMidi: 50, harmony: "fifth", detuneCents: 0, pulseMode: "ternary", targetDurationSec: 60, volume: 0.50, pan: -0.25, reverb: 0.2, echo: 0.2, _timer: null }
+    ];
+    applyMasterChainPreset("canon");
+    setNatureSoundscape("wind");
+    switchEditorTab("drones");
+    startDroneVoiceEngine(droneVoicesList[0].id);
+    startDroneVoiceEngine(droneVoicesList[1].id);
+    renderDroneVoicesConsole();
+    showToast("🏔 Arquitectura de 3 Capas lista. ¡Edita cualquier parámetro en vivo!");
+  } else if (recipeKey === "autotune_folk" || recipeKey === "autotune_modern") {
+    const isModern = recipeKey === "autotune_modern";
+    if (isModern) {
+      document.getElementById("scale-select").value = "Pentatónica Menor";
+      updateScale("Pentatónica Menor");
+      document.getElementById("tuning-select").value = "432";
+      updateBaseTuning(432);
+    }
+    let targetTrack = state.tracks.find(t => t.id === state.activeTrackId) || state.tracks[0];
+    if (!targetTrack) targetTrack = addNewTrack(6);
+    targetTrack.fxOpen = true;
+    targetTrack.fx.autotune = isModern ? 100 : 35;
+    targetTrack.fx.autotuneSpeedMs = isModern ? 15 : 130;
+    targetTrack.fx.autotuneScale = isModern ? "Pentatónica Menor" : "GLOBAL";
+    renderTracksTCP();
+    showToast(isModern ? "⚡ Auto-Tune Moderno (100% • 15ms • 432Hz) listo en panel FX." : "🌿 Auto-Tune Natural (35% • 130ms) listo en panel FX.");
+  } else if (recipeKey === "polyrhythm") {
+    updateBpm(108);
+    document.getElementById("scale-select").value = "Pentatónica Menor";
+    updateScale("Pentatónica Menor");
+    state.tracks = [];
+    const t1 = addNewTrack(2);  // Kultrún 12 pasos (6/8)
+    const t2 = addNewTrack(13); // Kalimba 16 pasos (4/4)
+    const t3 = addNewTrack(30); // Contrabajo 16 pasos
+    t1.loopSteps = 12;
+    t2.loopSteps = 16;
+    t3.loopSteps = 16;
+    generateGrooveForCurrentTracks(false);
+    renderTracksTCP();
+    renderPianoRoll();
+    showToast("🥁 Polirritmia 6/8 (12 pasos) vs 4/4 (16 pasos) creada. ¡Pulsa ▶ Play!");
+  } else if (recipeKey === "sufi_maqam") {
+    updateBpm(116);
+    state.timeSignature = "7/8";
+    document.getElementById("scale-select").value = "Maqam Hijaz";
+    updateScale("Maqam Hijaz");
+    state.tracks = [];
+    addNewTrack(24); // Duduk
+    addNewTrack(25); // Oud
+    addNewTrack(20); // Tabla
+    generateGrooveForCurrentTracks(false);
+    applyMasterChainPreset("cosmic");
+    renderTracksTCP();
+    renderPianoRoll();
+    showToast("🕌 Trance Sufi en Maqam Hijaz (7/8) cargado. ¡Modifica pistas o efectos!");
+  } else if (recipeKey === "aquatic_dub") {
+    updateBpm(84);
+    document.getElementById("scale-select").value = "Dórica";
+    updateScale("Dórica");
+    state.tracks = [];
+    addNewTrack(4);  // Metawe
+    addNewTrack(16); // Udú
+    addNewTrack(10); // Ocarina
+    addNewTrack(30); // Contrabajo
+    generateGrooveForCurrentTracks(false);
+    document.getElementById("fx-delay-div").value = "1/8d";
+    document.getElementById("fx-delay-mix").value = 32;
+    document.getElementById("fx-autowah-q").value = 6;
+    updateMasterFX();
+    setNatureSoundscape("water");
+    renderTracksTCP();
+    renderPianoRoll();
+    showToast("💧 Dub Acuático (Metawe + Udú + Arroyo) listo. ¡Pulsa ▶ Play!");
+  } else if (recipeKey === "megalithic_110") {
+    updateBpm(72);
+    document.getElementById("tuning-select").value = "110";
+    updateBaseTuning(110);
+    document.getElementById("scale-select").value = "Frigia";
+    updateScale("Frigia");
+    droneVoicesList = [
+      { id: Date.now() + 20, active: false, instrumentId: 12, rootMidi: 36, harmony: "octave", detuneCents: 0, pulseMode: "continuous", targetDurationSec: 120, volume: 0.6, pan: 0, reverb: 0.45, echo: 0.25, _timer: null }
+    ];
+    setNatureSoundscape("fire");
+    switchEditorTab("drones");
+    startDroneVoiceEngine(droneVoicesList[0].id);
+    renderDroneVoicesConsole();
+    showToast("🗿 Ritual Megalítico (110 Hz + Didgeridoo + Fogata) encendido.");
+  } else if (recipeKey === "raga_night") {
+    updateBpm(92);
+    document.getElementById("tuning-select").value = "432";
+    updateBaseTuning(432);
+    document.getElementById("scale-select").value = "Raga Bhairav";
+    updateScale("Raga Bhairav");
+    droneVoicesList = [
+      { id: Date.now() + 30, active: false, instrumentId: 19, rootMidi: 38, harmony: "open_chord", detuneCents: 0, pulseMode: "0.5x", targetDurationSec: 120, volume: 0.5, pan: -0.2, reverb: 0.35, echo: 0.2, _timer: null }
+    ];
+    state.tracks = [];
+    addNewTrack(23); // Erhu
+    addNewTrack(20); // Tabla
+    generateGrooveForCurrentTracks(false);
+    startDroneVoiceEngine(droneVoicesList[0].id);
+    renderTracksTCP();
+    renderPianoRoll();
+    showToast("🪷 Raga Nocturno (Sitar 1-5-8 + Erhu + Tabla a 432 Hz) listo.");
+  } else if (recipeKey === "tinydesk_live") {
+    updateBpm(96);
+    document.getElementById("scale-select").value = "Dórica";
+    updateScale("Dórica");
+    state.tracks = [];
+    addNewTrack(8);  // Charango
+    addNewTrack(29); // Cajón Peruano
+    addNewTrack(30); // Contrabajo
+    generateGrooveForCurrentTracks(false);
+    applyMasterChainPreset("tinydesk");
+    renderTracksTCP();
+    renderPianoRoll();
+    showToast("🎙 Sesión Tiny Desk lista. ¡Enciende tu micrófono con audífonos y graba encima!");
+  }
+}
+
+// ==========================================================================
+// MÓDULOS PRO DE ESTUDIO: MIS RECETAS, ESTRUCTURA EN VIVO, FICHA Y ESCENARIO
+// ==========================================================================
+
+// 1. GUARDAR Y APLICAR "MIS PROPIAS RECETAS" EN EL MANUAL INTERACTIVO
+function getSavedUserRecipes() {
+  try {
+    return JSON.parse(localStorage.getItem("ethnoreaper_user_recipes") || "[]");
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveCurrentStudioAsUserRecipe() {
+  const name = prompt("Nombre para tu receta personalizada (ej: Mi Ritual Elqui 432Hz):", `Mi Receta (${state.bpm} BPM)`);
+  if (!name || !name.trim()) return;
+
+  const desc = prompt("Breve descripción o notas de uso (opcional):", `${state.scale} • La4 = ${state.baseTuning} Hz • ${state.tracks.length} pistas`) || "";
+
+  const newRecipe = {
+    id: Date.now(),
+    name: name.trim(),
+    desc: desc.trim(),
+    bpm: state.bpm,
+    scale: state.scale,
+    baseTuning: state.baseTuning,
+    timeSignature: state.timeSignature,
+    nature: typeof activeNaturePreset !== "undefined" ? activeNaturePreset : "off",
+    drones: Array.isArray(droneVoicesList)
+      ? droneVoicesList.map(d => ({ ...d, active: false, _timer: null }))
+      : [],
+    fxMaster: {
+      reverbSpace: document.getElementById("fx-reverb-space")?.value || "Sala",
+      reverbMix: document.getElementById("fx-reverb-mix")?.value || 0,
+      delayDiv: document.getElementById("fx-delay-div")?.value || "off",
+      delayMix: document.getElementById("fx-delay-mix")?.value || 0,
+      autowahQ: document.getElementById("fx-autowah-q")?.value || 0,
+      flangerDepth: document.getElementById("fx-flanger-depth")?.value || 0,
+      echoMix: document.getElementById("fx-echo-mix")?.value || 0,
+      tapeDrive: document.getElementById("fx-tape-drive")?.value || 0,
+      shimmerMix: document.getElementById("fx-shimmer-mix")?.value || 0
+    }
+  };
+
+  const list = getSavedUserRecipes();
+  list.unshift(newRecipe);
+  localStorage.setItem("ethnoreaper_user_recipes", JSON.stringify(list.slice(0, 20)));
+  renderUserRecipesInsideManual();
+  showToast(`💾 Receta "${newRecipe.name}" guardada en tu Manual Interactivo`);
+}
+
+function renderUserRecipesInsideManual() {
+  const container = document.getElementById("guide-recipes-body");
+  if (!container) return;
+
+  container.querySelectorAll(".user-saved-recipe-card").forEach(el => el.remove());
+
+  const userRecipes = getSavedUserRecipes();
+  if (userRecipes.length === 0) return;
+
+  const cardsHtml = userRecipes.map(r => `
+    <div class="tape-lane-card guide-card-item user-saved-recipe-card" style="border-left:4px solid #82c498; background:rgba(30, 46, 33, 0.55); display:flex; flex-direction:column; justify-content:space-between;">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
+          <h4 style="color:#8ee0aa;">⭐ ${r.name}</h4>
+          <button class="ms-btn" onclick="deleteUserSavedRecipe(${r.id})" title="Eliminar receta">✕</button>
+        </div>
+        <p class="muted-text" style="font-size:0.8rem;">${r.desc || `${r.bpm} BPM • ${r.scale} • ${r.baseTuning} Hz`}</p>
+      </div>
+      <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyUserSavedRecipe(${r.id})" style="align-self:flex-start;">🎛 Aplicar Mi Receta</button>
+    </div>
+  `).join("");
+
+  container.insertAdjacentHTML("afterbegin", cardsHtml);
+}
+
+function applyUserSavedRecipe(recipeId) {
+  const r = getSavedUserRecipes().find(item => item.id === recipeId);
+  if (!r) return;
+
+  initAudioEngine();
+  closeFullUserGuideModal();
+  switchView("studio");
+  pushUndoState();
+
+  updateBpm(r.bpm || 105);
+  state.timeSignature = r.timeSignature || "4/4";
+  if (r.scale && SCALES_MAP[r.scale]) {
+    document.getElementById("scale-select").value = r.scale;
+    updateScale(r.scale);
+  }
+  if (r.baseTuning) {
+    document.getElementById("tuning-select").value = r.baseTuning;
+    updateBaseTuning(r.baseTuning);
+  }
+
+  if (r.fxMaster) {
+    document.getElementById("fx-reverb-space").value = r.fxMaster.reverbSpace || "Sala";
+    document.getElementById("fx-reverb-mix").value = r.fxMaster.reverbMix || 0;
+    document.getElementById("fx-delay-div").value = r.fxMaster.delayDiv || "off";
+    document.getElementById("fx-delay-mix").value = r.fxMaster.delayMix || 0;
+    document.getElementById("fx-autowah-q").value = r.fxMaster.autowahQ || 0;
+    document.getElementById("fx-flanger-depth").value = r.fxMaster.flangerDepth || 0;
+    document.getElementById("fx-echo-mix").value = r.fxMaster.echoMix || 0;
+    document.getElementById("fx-tape-drive").value = r.fxMaster.tapeDrive || 0;
+    document.getElementById("fx-shimmer-mix").value = r.fxMaster.shimmerMix || 0;
+    updateMasterFX();
+  }
+
+  if (Array.isArray(droneVoicesList)) {
+    droneVoicesList.forEach(d => stopDroneVoiceEngine(d.id));
+  }
+  if (Array.isArray(r.drones) && r.drones.length > 0) {
+    droneVoicesList = r.drones.map(d => ({ ...d, active: false, _timer: null }));
+    renderDroneVoicesConsole();
+  }
+
+  if (r.nature && typeof setNatureSoundscape === "function") {
+    setNatureSoundscape(r.nature);
+  }
+
+  showToast(`⭐ Receta "${r.name}" aplicada. ¡Modifica cualquier parámetro libremente!`);
+}
+
+function deleteUserSavedRecipe(recipeId) {
+  const filtered = getSavedUserRecipes().filter(r => r.id !== recipeId);
+  localStorage.setItem("ethnoreaper_user_recipes", JSON.stringify(filtered));
+  renderUserRecipesInsideManual();
+  showToast("🗑 Receta eliminada");
+}
+
+const _origOpenFullUserGuideModal = openFullUserGuideModal;
+openFullUserGuideModal = function () {
+  renderUserRecipesInsideManual();
+  _origOpenFullUserGuideModal();
+};
+
+// 2. DINÁMICA DE ARREGLO EN VIVO (INTRO / VERSO / CLÍMAX / FINAL)
+function triggerLiveArrangementSection(section) {
+  initAudioEngine();
+  pushUndoState();
+
+  state.tracks.forEach((tr, idx) => {
+    const inst = state.catalog.instrumentos.find(i => i.id === tr.instrumentId) || state.catalog.instrumentos[0];
+    const isDrone = Boolean(tr.droneSourceConfig) || tr.name.includes("Bordón");
+    const isPerc = ["drum_deep", "drum_slap", "udu_pot"].includes(inst?.timbre);
+
+    if (section === "intro") {
+      tr.muted = !(isDrone || idx === 0);
+      tr.volume = isDrone ? 0.55 : 0.65;
+    } else if (section === "verse") {
+      tr.muted = false;
+      tr.volume = isPerc ? 0.58 : isDrone ? 0.45 : 0.78;
+    } else if (section === "climax") {
+      tr.muted = false;
+      tr.volume = isDrone ? 0.52 : 0.92;
+    } else if (section === "outro") {
+      tr.muted = isPerc;
+      tr.volume = isDrone ? 0.48 : 0.62;
+    }
+  });
+
+  if (!isMobileLiteMode() && document.getElementById("fx-reverb-mix")) {
+    const revEl = document.getElementById("fx-reverb-mix");
+    if (section === "intro") revEl.value = 38;
+    else if (section === "verse") revEl.value = 20;
+    else if (section === "climax") revEl.value = 32;
+    else if (section === "outro") revEl.value = 50;
+    updateMasterFX();
+  }
+
+  refreshLiveAudioMuting();
+  renderTracksTCP();
+  renderPianoRoll();
+
+  const names = { intro: "🌬 Intro Íntima", verse: "🌿 Verso Equilibrado", climax: "🔥 Clímax Pleno", outro: "🌅 Final / Cadencia" };
+  showToast(`🎼 Dinámica en vivo: ${names[section]}`);
+}
+
+// 3. EXPORTAR FICHA TÉCNICA DE SESIÓN (.TXT IMPRIMIBLE)
+function exportSessionTechnicalSheet() {
+  const nowStr = new Date().toLocaleString("es-CL");
+  const lines = [
+    "====================================================================",
+    "  ETHNOREAPER STUDIO — FICHA TÉCNICA DE SESIÓN MUSICAL",
+    "====================================================================",
+    `Fecha y Hora      : ${nowStr}`,
+    `Tempo Maestro     : ${state.bpm} BPM (Compás ${state.timeSignature})`,
+    `Escala Activa     : ${state.scale}`,
+    `Afinación Maestra : La4 = ${state.baseTuning} Hz`,
+    "",
+    "--- PISTAS DE INSTRUMENTOS Y BORDONES ---",
+    ...(state.tracks.length > 0
+      ? state.tracks.map((t, i) => `${i + 1}. ${t.name} | Vol: ${Math.round(t.volume * 100)}% | Pan: ${t.pan} | Tempo: ${t.tempoMult || 1}x | Tono: ${t.transpose || 0}st | Fina: ${t.detuneCents || 0}c`)
+      : ["(Sin pistas MIDI/Bordón cargadas)"]),
+    "",
+    "--- TOMAS DE MICRÓFONO Y MARCADORES ---",
+    ...(state.micClips.length > 0
+      ? state.micClips.map((c, i) => {
+          const mkText = Array.isArray(c.markers) && c.markers.length > 0
+            ? ` | Marcadores: ${c.markers.map(m => m.label).join(", ")}`
+            : "";
+          return `${i + 1}. ${c.name}${mkText}`;
+        })
+      : ["(Sin tomas de micrófono activas)"]),
+    "",
+    "--- PISTAS DE AUDIO IMPORTADAS ---",
+    ...(state.importedAudioTracks.length > 0
+      ? state.importedAudioTracks.map((a, i) => `${i + 1}. ${a.name} | Vol: ${Math.round(a.volume * 100)}% | Offset: ${a.offsetMs || 0} ms`)
+      : ["(Sin audios externos importados)"]),
+    "",
+    "--- CADENA MASTER FX ---",
+    `Reverb Space      : ${document.getElementById("fx-reverb-space")?.value || "Sala"} (${document.getElementById("fx-reverb-mix")?.value || 0}%)`,
+    `Delay / Eco       : ${document.getElementById("fx-delay-div")?.value || "off"} (${document.getElementById("fx-delay-mix")?.value || 0}%) / Eco ${document.getElementById("fx-echo-mix")?.value || 0}%`,
+    `Tape / Shimmer    : Tape ${document.getElementById("fx-tape-drive")?.value || 0}% / Shimmer ${document.getElementById("fx-shimmer-mix")?.value || 0}%`,
+    `Limitador Master  : -0.3 dBFS Brickwall`,
+    "===================================================================="
+  ];
+
+  const blob = new Blob([lines.join("\n")], { type: "text/plain;charset=utf-8" });
+  triggerBlobDownload(blob, `Ficha_Sesion_EthnoReaper_${state.bpm}BPM.txt`);
+  showToast("📄 Ficha Técnica de Sesión descargada");
+}
+
+// 4. MODO ESCENARIO / PRESENTACIÓN EN VIVO
+function toggleStagePerformanceMode() {
+  const isStage = document.body.classList.toggle("stage-performance-mode");
+  const btn = document.getElementById("btn-stage-mode");
+  if (btn) {
+    btn.classList.toggle("active-play", isStage);
+    btn.textContent = isStage ? "✏️ Salir Escenario" : "🎭 Modo Escenario";
+  }
+  showToast(isStage
+    ? "🎭 Modo Escenario activado: Vista limpia para tocar en vivo"
+    : "✏️ Modo Edición restaurado");
+}
+
+// ==========================================================================
+// FUNCIONES ESTILO REAPER (ENTREGA 1): TRACK FREEZE, NORMALIZE Y FASE (Ø)
+// ==========================================================================
+async function toggleTrackFreeze(trackId) {
+  const track = state.tracks.find(t => t.id === trackId);
+  if (!track) return;
+
+  if (track.isFrozen) {
+    if (track._frozenAudioId) {
+      removeImportedAudio(track._frozenAudioId);
+      track._frozenAudioId = null;
+    }
+    track.isFrozen = false;
+    track.muted = Boolean(track._preFreezeMuted);
+    renderTracksTCP();
+    renderPianoRoll();
+    showToast(`🔥 Pista "${track.name}" descongelada y lista para editar`);
+    return;
+  }
+
+  if (!Array.isArray(track.notes) || track.notes.length === 0) {
+    return showToast("⚠ Esta pista no tiene eventos grabados para congelar.");
+  }
+
+  try {
+    initAudioEngine();
+    showToast(`❄️ Congelando "${track.name}" a audio ligero...`);
+
+    const stepSec = 60 / state.bpm / 4;
+    const tempoMult = track.tempoMult || 1;
+    const lastStep = Math.max(...track.notes.map(n => (n.step || 0) + (n.len || 1)));
+    const totalDurSec = Math.max(2, (lastStep * stepSec) / tempoMult + 2.0);
+    const sr = 44100;
+
+    const offCtx = new OfflineAudioContext(2, Math.ceil(totalDurSec * sr), sr);
+    const trackDest = createTrackFxChain(offCtx, offCtx.destination, track.fx);
+    const inst = state.catalog.instrumentos.find(i => i.id === track.instrumentId) || state.catalog.instrumentos[0];
+    const transpose = track.transpose || 0;
+    const detuneRatio = Math.pow(2, (track.detuneCents || 0) / 1200);
+
+    const origTuning = state.baseTuning;
+    state.baseTuning = origTuning * detuneRatio;
+
+    track.notes.forEach(n => {
+      const shiftedMidi = Math.max(24, Math.min(108, n.midi + transpose));
+      triggerInstrumentVoice(
+        offCtx,
+        trackDest,
+        inst,
+        shiftedMidi,
+        (n.step * stepSec) / tempoMult,
+        (stepSec / tempoMult) * (n.len || 1),
+        track.volume * (n.vel || 1),
+        track.pan,
+        track.fx
+      );
+    });
+
+    state.baseTuning = origTuning;
+
+    const renderedBuf = await offCtx.startRendering();
+    const wavBlob = audioBufferToWav(renderedBuf, 16);
+    const url = URL.createObjectURL(wavBlob);
+    const arrBuf = await wavBlob.arrayBuffer();
+    const audioEl = new Audio(url);
+    audioEl.preload = "auto";
+
+    const frozenId = Date.now() + Math.floor(Math.random() * 999);
+    state.importedAudioTracks.push({
+      id: frozenId,
+      name: `❄️ [Freeze] ${track.name}`,
+      url,
+      arrayBuffer: arrBuf,
+      audioEl,
+      volume: 0.9,
+      muted: track.muted,
+      solo: track.solo
+    });
+
+    track._preFreezeMuted = track.muted;
+    track._frozenAudioId = frozenId;
+    track.isFrozen = true;
+    track.muted = true;
+
+    renderTracksTCP();
+    renderImportedAudioList();
+    renderPianoRoll();
+    showToast(`❄️ "${track.name}" congelada (CPU liberado). Pulsa 🔥 Descongelar si deseas editarla.`);
+  } catch (err) {
+    showToast("⚠ No se pudo congelar esta pista.");
+  }
+}
+
+async function normalizeSingleImportedTrack(id) {
+  const item = state.importedAudioTracks.find(a => a.id === id);
+  if (!item || !item.arrayBuffer) return;
+
+  try {
+    initAudioEngine();
+    showToast(`📏 Normalizando "${item.name}"...`);
+    const decoded = await audioCtx.decodeAudioData(item.arrayBuffer.slice(0));
+    normalizeBufferToTargetRms(decoded, 0.22);
+
+    const wavBlob = audioBufferToWav(decoded, 16);
+    if (item.audioEl) item.audioEl.pause();
+    if (item.url) URL.revokeObjectURL(item.url);
+
+    item.url = URL.createObjectURL(wavBlob);
+    item.arrayBuffer = await wavBlob.arrayBuffer();
+    item.audioEl = new Audio(item.url);
+    item.audioEl.preload = "auto";
+    item.peaks = null;
+
+    if (!item.name.includes("📏")) item.name = `${item.name} 📏`;
+    renderImportedAudioList();
+    showToast(`✅ "${item.name}" normalizada al nivel óptimo`);
+  } catch (e) {
+    showToast("⚠ No se pudo normalizar esta pista.");
+  }
+}
+
+async function toggleImportedAudioPhase(id) {
+  const item = state.importedAudioTracks.find(a => a.id === id);
+  if (!item || !item.arrayBuffer) return;
+
+  try {
+    initAudioEngine();
+    const decoded = await audioCtx.decodeAudioData(item.arrayBuffer.slice(0));
+    for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+      const data = decoded.getChannelData(ch);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = -data[i];
+      }
+    }
+
+    const wavBlob = audioBufferToWav(decoded, 16);
+    if (item.audioEl) item.audioEl.pause();
+    if (item.url) URL.revokeObjectURL(item.url);
+
+    item.url = URL.createObjectURL(wavBlob);
+    item.arrayBuffer = await wavBlob.arrayBuffer();
+    item.audioEl = new Audio(item.url);
+    item.audioEl.preload = "auto";
+    item.phaseInverted = !item.phaseInverted;
+
+    renderImportedAudioList();
+    showToast(`Ø Fase ${item.phaseInverted ? "INVERTIDA (180°)" : "NORMAL (0°)"} en "${item.name}"`);
+  } catch (e) {
+    showToast("⚠ No se pudo invertir la fase de esta pista.");
+  }
+}
+
+// ==========================================================================
+// FUNCIONES ESTILO REAPER (ENTREGA 2): BUSES DE GRUPO Y TOMAS MÚLTIPLES
+// ==========================================================================
+function setTrackBusGroup(trackId, groupName) {
+  const tr = state.tracks.find(t => t.id === trackId);
+  if (!tr) return;
+  tr.busGroup = groupName;
+  renderTracksTCP();
+  if (groupName) showToast(`📁 "${tr.name}" asignada al grupo ${groupName}`);
+}
+
+function renderBusFoldersBar(container) {
+  const activeGroups = [...new Set(state.tracks.map(t => t.busGroup).filter(Boolean))];
+  if (activeGroups.length === 0) return;
+
+  const bar = document.createElement("div");
+  bar.style.cssText = "background:var(--bg-deep); border:1px solid var(--amber-primary); border-radius:8px; padding:0.45rem; margin-bottom:0.5rem; display:flex; flex-direction:column; gap:0.35rem;";
+  bar.innerHTML = `<span class="small-label" style="color:var(--amber-primary); font-weight:700;">📁 Carpetas / Buses Activos:</span>` +
+    activeGroups.map(grp => {
+      const members = state.tracks.filter(t => t.busGroup === grp);
+      const allMuted = members.every(m => m.muted);
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:0.3rem; font-size:0.74rem;">
+          <span><strong>${grp}</strong> (${members.length})</span>
+          <div style="display:flex; gap:0.25rem; align-items:center;">
+            <button class="ms-btn ${allMuted ? "mute-on" : ""}" onclick="toggleBusGroupMute('${grp}')" title="Silenciar todo el grupo">M</button>
+            <button class="btn-xs btn-secondary-warm" onclick="adjustBusGroupVolume('${grp}', -0.12)" title="Bajar volumen del grupo">-Vol</button>
+            <button class="btn-xs btn-secondary-warm" onclick="adjustBusGroupVolume('${grp}', 0.12)" title="Subir volumen del grupo">+Vol</button>
+          </div>
+        </div>`;
+    }).join("");
+  container.appendChild(bar);
+}
+
+function toggleBusGroupMute(groupName) {
+  const members = state.tracks.filter(t => t.busGroup === groupName);
+  if (members.length === 0) return;
+  const shouldMute = !members.every(m => m.muted);
+  members.forEach(m => { m.muted = shouldMute; });
+  renderTracksTCP();
+  showToast(`📁 Grupo ${groupName}: ${shouldMute ? "🔇 Silenciado" : "🔊 Activado"}`);
+}
+
+function adjustBusGroupVolume(groupName, delta) {
+  const members = state.tracks.filter(t => t.busGroup === groupName);
+  members.forEach(m => {
+    m.volume = Math.max(0, Math.min(1.25, Number((m.volume + delta).toFixed(2))));
+  });
+  renderTracksTCP();
+  showToast(`📁 Volumen de grupo ${groupName} ajustado`);
+}
+
+let targetClipIdForNewTake = null;
+
+function recordAdditionalTakeForClip(clipId) {
+  const clip = state.micClips.find(c => c.id === clipId);
+  if (!clip) return;
+  if (!Array.isArray(clip.takes)) {
+    clip.takes = [{ url: clip.url, arrayBuffer: clip.arrayBuffer }];
+    clip.activeTakeIdx = 0;
+  }
+  targetClipIdForNewTake = clipId;
+  currentMicTakePrefix = clip.name.split(" - Toma")[0];
+  startInstantQuickIdeaRec();
+}
+
+function switchMicClipTake(clipId, takeIdx) {
+  const clip = state.micClips.find(c => c.id === clipId);
+  if (!clip || !Array.isArray(clip.takes) || !clip.takes[takeIdx]) return;
+  if (clip.audioEl) clip.audioEl.pause();
+
+  const chosen = clip.takes[takeIdx];
+  clip.activeTakeIdx = takeIdx;
+  clip.url = chosen.url;
+  clip.arrayBuffer = chosen.arrayBuffer;
+  clip.audioEl = new Audio(chosen.url);
+  clip.audioEl.preload = "auto";
+  clip.audioEl.onended = () => renderMicClips();
+
+  renderMicClips();
+  showToast(`★ Seleccionada Toma ${takeIdx + 1} en "${clip.name}"`);
+}
+
+// ==========================================================================
+// FUNCIONES ESTILO REAPER (ENTREGA 3): AUTOMATIZACIÓN DE EFECTOS (ENVELOPES)
+// ==========================================================================
+let isRecordingFxAutomation = false;
+let isReadingFxAutomation = true;
+const fxAutomationTimeline = {};
+
+function toggleFxAutomationRecord() {
+  isRecordingFxAutomation = !isRecordingFxAutomation;
+  const btn = document.getElementById("btn-fx-automation-rec");
+  if (btn) {
+    btn.classList.toggle("active-rec", isRecordingFxAutomation);
+    btn.textContent = isRecordingFxAutomation ? "🔴 Grabando FX..." : "✍️ Grabar FX";
+  }
+  showToast(isRecordingFxAutomation
+    ? "✍️ Automatización ARMADA: Dale Play y mueve las perillas del FX Rack"
+    : "⏹ Grabación de automatización detenida");
+}
+
+function toggleFxAutomationRead() {
+  isReadingFxAutomation = !isReadingFxAutomation;
+  const btn = document.getElementById("btn-fx-automation-read");
+  if (btn) {
+    btn.className = isReadingFxAutomation ? "btn-xs btn-primary-warm" : "btn-xs btn-secondary-warm";
+    btn.textContent = isReadingFxAutomation ? "▶ Leer FX: ON" : "⏸ Leer FX: OFF";
+  }
+}
+
+function clearFxAutomationData() {
+  Object.keys(fxAutomationTimeline).forEach(k => delete fxAutomationTimeline[k]);
+  showToast("🗑 Curvas de automatización borradas");
+}
+
+function recordCurrentFxSnapshotAtStep(step) {
+  if (!isRecordingFxAutomation || !state.isPlaying || isMobileLiteMode()) return;
+  fxAutomationTimeline[step] = {
+    revMix: document.getElementById("fx-reverb-mix")?.value || 0,
+    delMix: document.getElementById("fx-delay-mix")?.value || 0,
+    echoMix: document.getElementById("fx-echo-mix")?.value || 0,
+    shimmerMix: document.getElementById("fx-shimmer-mix")?.value || 0,
+    tapeDrive: document.getElementById("fx-tape-drive")?.value || 0,
+    masterVol: document.getElementById("master-volume")?.value || 90
+  };
+}
+
+function applyFxAutomationAtStep(step) {
+  if (isRecordingFxAutomation) {
+    recordCurrentFxSnapshotAtStep(step);
+    return;
+  }
+  if (!isReadingFxAutomation || isMobileLiteMode()) return;
+  const snap = fxAutomationTimeline[step];
+  if (!snap) return;
+
+  if (document.getElementById("fx-reverb-mix")) document.getElementById("fx-reverb-mix").value = snap.revMix;
+  if (document.getElementById("fx-delay-mix")) document.getElementById("fx-delay-mix").value = snap.delMix;
+  if (document.getElementById("fx-echo-mix")) document.getElementById("fx-echo-mix").value = snap.echoMix;
+  if (document.getElementById("fx-shimmer-mix")) document.getElementById("fx-shimmer-mix").value = snap.shimmerMix;
+  if (document.getElementById("fx-tape-drive")) document.getElementById("fx-tape-drive").value = snap.tapeDrive;
+  if (document.getElementById("master-volume")) document.getElementById("master-volume").value = snap.masterVol;
+  updateMasterFX();
 }

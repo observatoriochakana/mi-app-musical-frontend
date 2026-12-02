@@ -733,6 +733,13 @@ button, select, input[type="range"], .pc-key-btn, .style-preset-btn {
 }
 
 @media (max-width: 768px) {
+
+  @media (max-width: 768px) {
+  .desktop-only-btn {
+    display: none !important;
+  }
+}
+
   /* Mostrar aviso de modo portátil en celular */
   .mobile-lite-banner {
     display: block;
@@ -842,4 +849,29 @@ button, select, input[type="range"], .pc-key-btn, .style-preset-btn {
 .fx-rack-panel .fx-module {
   background: #362714 !important;
   border-color: #7d5420 !important;
+}
+
+/* ==========================================================================
+   PULSO VISUAL PERIFÉRICO (METRÓNOMO SILENCIOSO) + MODO ESCENARIO EN VIVO
+   ========================================================================== */
+.transport-bar.beat-pulse-accent {
+  box-shadow: 0 0 22px rgba(232, 141, 56, 0.75) !important;
+  border-bottom-color: #8ee0aa !important;
+}
+
+.transport-bar.beat-pulse-soft {
+  box-shadow: 0 0 12px rgba(142, 224, 170, 0.4) !important;
+}
+
+/* Modo Escenario: Oculta edición profunda en PC para tocar en vivo limpio */
+body.stage-performance-mode .studio-context-strip,
+body.stage-performance-mode .tracks-panel .mic-recorder-box,
+body.stage-performance-mode .tracks-panel hr,
+body.stage-performance-mode #tab-multitrack .tape-lane-controls,
+body.stage-performance-mode .pc-keyboard-dock {
+  display: none !important;
+}
+
+body.stage-performance-mode .daw-workspace {
+  grid-template-columns: 260px 1fr 270px !important;
 }
