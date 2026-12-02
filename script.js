@@ -543,8 +543,10 @@ function noteNameToMidi(noteStr) {
   if (!match) return 60;
   return (parseInt(match[2], 10) + 1) * 12 + (map[match[1]] ?? 0);
 }
-function quantizeMidiToActiveScale(midiNote) {
-  const scaleObj = SCALES_MAP[state.scale] || SCALES_MAP["Cromática"];
+
+function quantizeMidiToActiveScale(midiNote, customScaleName = "GLOBAL") {
+  const targetScale = (customScaleName && customScaleName !== "GLOBAL") ? customScaleName : state.scale;
+  const scaleObj = SCALES_MAP[targetScale] || SCALES_MAP["Cromática"];
   const intervals = Array.from(scaleObj.intervals);
   if (intervals.length === 0 || intervals.length === 12) return midiNote;
   let best = midiNote, minDiff = 99;
@@ -684,9 +686,11 @@ const MAX_ACTIVE_VOICES = isMobileDevice ? 14 : 28;
 let currentActiveVoices = 0;
 const ksPluckBufferCache = new Map();
 
-function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, durationSec, volume = 0.8, pan = 0, autotuneAmt = 0) {
-  const effectiveMidi = autotuneAmt > 0 ? quantizeMidiToActiveScale(midiNote) : midiNote;
-
+function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, durationSec, volume = 0.8, pan = 0, autotuneOpts = 0) {
+  const atAmount = typeof autotuneOpts === "object" ? (autotuneOpts?.autotune || 0) : Number(autotuneOpts || 0);
+  const atSpeedSec = typeof autotuneOpts === "object" ? ((autotuneOpts?.autotuneSpeedMs || 45) / 1000) : (atAmount >= 80 ? 0.025 : 0.075);
+  const atScale = typeof autotuneOpts === "object" ? (autotuneOpts?.autotuneScale || "GLOBAL") : "GLOBAL";
+  const effectiveMidi = atAmount > 0 ? quantizeMidiToActiveScale(midiNote, atScale) : midiNote;
     if (ctx === audioCtx && currentActiveVoices >= MAX_ACTIVE_VOICES) return;
   if (ctx === audioCtx) {
     currentActiveVoices++;
@@ -715,9 +719,9 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
 
       const targetFreq = midiToFreq(effectiveMidi);
       const ratio = targetFreq / closest.freq;
-      if (autotuneAmt > 0) {
-        const detuneOffset = autotuneAmt >= 80 ? 0.965 : 0.985;
-        const retuneTime = autotuneAmt >= 80 ? 0.025 : 0.075;
+      if (atAmount > 0) {
+const detuneOffset = atAmount >= 80 ? 0.965 : 0.985;
+const retuneTime = atSpeedSec;
         source.playbackRate.setValueAtTime(ratio * detuneOffset, startTime);
         source.playbackRate.exponentialRampToValueAtTime(ratio, startTime + retuneTime);
       } else {
@@ -826,14 +830,13 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
     const osc = ctx.createOscillator();
     const filter = ctx.createBiquadFilter();
     osc.type = timbre === "horn_drone" ? "sawtooth" : "triangle";
-    if (autotuneAmt > 0) {
-      const startFactor = autotuneAmt >= 80 ? 0.96 : 0.982;
-      const snapSec = autotuneAmt >= 80 ? 0.025 : 0.07;
-      osc.frequency.setValueAtTime(freq * startFactor, startTime);
-      osc.frequency.exponentialRampToValueAtTime(freq, startTime + snapSec);
-    } else {
-      osc.frequency.setValueAtTime(freq, startTime);
-    }
+if (atAmount > 0) {
+  const detuneOffset = atAmount >= 80 ? 0.96 : 0.982;
+  const retuneTime = atSpeedSec;
+  osc.frequency.setValueAtTime(freq * detuneOffset, startTime);
+  osc.frequency.exponentialRampToValueAtTime(freq, startTime + retuneTime);
+}
+
     filter.type = "lowpass";
     filter.frequency.setValueAtTime(timbre === "horn_drone" ? freq * 4.5 : freq * 3.2, startTime);
     osc.connect(filter);
@@ -889,14 +892,13 @@ function triggerInstrumentVoice(ctx, destNode, instrument, midiNote, startTime, 
     const overGain = ctx.createGain();
     osc.type = timbre === "kalimba_bell" ? "sine" : "triangle";
     overtone.type = "sine";
-    if (autotuneAmt > 0) {
-      const startFactor = autotuneAmt >= 80 ? 0.96 : 0.982;
-      const snapSec = autotuneAmt >= 80 ? 0.025 : 0.07;
-      osc.frequency.setValueAtTime(freq * startFactor, startTime);
-      osc.frequency.exponentialRampToValueAtTime(freq, startTime + snapSec);
-    } else {
-      osc.frequency.setValueAtTime(freq, startTime);
-    }
+if (atAmount > 0) {
+  const detuneOffset = atAmount >= 80 ? 0.96 : 0.982;
+  const retuneTime = atSpeedSec;
+  osc.frequency.setValueAtTime(freq * detuneOffset, startTime);
+  osc.frequency.exponentialRampToValueAtTime(freq, startTime + retuneTime);
+}
+
     overtone.frequency.setValueAtTime(freq * 2, startTime);
     overGain.gain.value = 0.25;
     osc.connect(envGain);
@@ -1050,7 +1052,7 @@ function startSequencerLoop() {
         const shiftedMidi = Math.max(24, Math.min(108, n.midi + transpose));
         const origTuning = state.baseTuning;
         state.baseTuning = origTuning * detuneRatio;
-        triggerInstrumentVoice(audioCtx, trackDest, inst, shiftedMidi, audioCtx.currentTime, (stepSec / tempoMult) * (n.len || 1), track.volume * (n.vel || 1), track.pan, track.fx?.autotune || 0);
+        triggerInstrumentVoice(audioCtx, trackDest, inst, shiftedMidi, audioCtx.currentTime, (stepSec / tempoMult) * (n.len || 1), track.volume * (n.vel || 1), track.pan, track.fx);
         state.baseTuning = origTuning;
       });
 
@@ -1215,14 +1217,29 @@ function renderTracksTCP() {
           <span>🎚 EQ Agudos</span>
           <input type="range" min="-12" max="12" step="1" value="${track.fx.eqHigh || 0}" oninput="updateTrackFx(${track.id}, 'eqHigh', this.value)" ondblclick="this.value=0; updateTrackFx(${track.id}, 'eqHigh', 0)" title="5.5 kHz (-12 a +12 dB)" />
         </label>
+          <span>📼 Tape Warmth</span>
+          <input type="range" min="0" max="100" step="5" value="${track.fx.tape || 0}" oninput="updateTrackFx(${track.id}, 'tape', this.value)" />
+        </label>
+        <div style="border-top:1px dashed var(--border-warm); padding-top:0.35rem; margin-top:0.15rem;">
+          <div class="small-label" style="color:var(--amber-primary); font-weight:700; margin-bottom:0.25rem;">🎯 Auto-Tune Pro (Canal)</div>
         <label class="fx-row-item">
           <span>📼 Tape Warmth</span>
           <input type="range" min="0" max="100" step="5" value="${track.fx.tape || 0}" oninput="updateTrackFx(${track.id}, 'tape', this.value)" />
         </label>
-        <label class="fx-row-item">
-          <span>🎯 Auto-Tune</span>
-          <input type="range" min="0" max="100" step="10" value="${track.fx.autotune || 0}" oninput="updateTrackFx(${track.id}, 'autotune', this.value)" />
-        </label>
+
+          <label class="fx-row-item">
+            <span>Velocidad (${track.fx.autotuneSpeedMs || 45} ms)</span>
+            <input type="range" min="10" max="160" step="5" value="${track.fx.autotuneSpeedMs || 45}" oninput="updateTrackFx(${track.id}, 'autotuneSpeedMs', this.value); this.previousElementSibling.textContent='Velocidad ('+this.value+' ms)';" title="10ms = Efecto moderno rápido | 160ms = Natural humano" />
+          </label>
+          <label class="fx-row-item">
+            <span>Escala</span>
+            <select class="warm-select" style="padding:0.15rem 0.3rem; font-size:0.7rem; width:55%;" onchange="updateTrackFx(${track.id}, 'autotuneScale', this.value)">
+              <option value="GLOBAL" ${(track.fx.autotuneScale || "GLOBAL") === "GLOBAL" ? "selected" : ""}>🌐 Escala Global (${state.scale})</option>
+              ${Object.keys(SCALES_MAP).map(sc => `<option value="${sc}" ${track.fx.autotuneScale === sc ? "selected" : ""}>${sc}</option>`).join("")}
+            </select>
+          </label>
+        </div>
+
         <label class="fx-row-item">
           <span>🌊 Reverb</span>
           <input type="range" min="0" max="0.8" step="0.05" value="${track.fx.reverb}" oninput="updateTrackFx(${track.id}, 'reverb', this.value)" />
@@ -1259,9 +1276,10 @@ function toggleTrackFxPanel(trackId) {
 function updateTrackFx(trackId, key, val) {
   const t = state.tracks.find(tr => tr.id === trackId);
   if (!t) return;
-  if (!t.fx) t.fx = { reverb: 0, delay: 0, echo: 0, autotune: 0, autowah: false, flanger: false };
-  t.fx[key] = typeof val === "boolean" ? val : Number(val);
+  if (!t.fx) t.fx = { reverb: 0, delay: 0, echo: 0, autotune: 0, autotuneSpeedMs: 45, autotuneScale: "GLOBAL", autowah: false, flanger: false };
+  t.fx[key] = (typeof val === "boolean" || key === "autotuneScale") ? val : Number(val);
 }
+
 
 function toggleTrackMute(id) {
   const t = state.tracks.find(tr => tr.id === id);
@@ -1525,6 +1543,7 @@ function renderPianoRoll() {
           <div style="display:flex; gap:0.35rem;">
             <button class="btn-xs btn-secondary-warm" onclick="auditionInstrument(${track.instrumentId})" title="Escuchar instrumento">🔊</button>
             <button class="btn-xs btn-secondary-warm" onclick="humanizeActiveTrack()" title="Humanizar dinámica">🌿</button>
+            <button class="btn-xs btn-secondary-warm" onclick="insertAncestralOrnamentToTrack(${track.id})" title="Insertar frase u ornamento tradicional según el instrumento">🎶 Ornamento</button>
             <button class="btn-xs btn-danger" onclick="clearActiveTrackNotes()" title="Limpiar notas">🗑</button>
           </div>
         </div>
@@ -1569,7 +1588,7 @@ function renderPianoRoll() {
            <option value="-1">Igualar a pista más larga</option>
          </select>
           </label>` : ""}
-          
+
         </div>
 
         <div class="tape-activity-bar">
@@ -2595,6 +2614,7 @@ function renderMicClips() {
         </button>
         <button class="btn-xs btn-secondary-warm" onclick="stopMicClipPlayback(${c.id})" title="Detener e ir al inicio">⏹</button>
         <button class="btn-xs btn-secondary-warm" onclick="trimSilenceFromMicClip(${c.id})" title="Recortar silencios de inicio y fin">✂</button>
+             <button class="btn-xs btn-secondary-warm" onclick="applyVocalAutoTuneToMicClip(${c.id})" title="Aplicar Auto-Tune modificable a esta grabación de voz">🎯</button>
         <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Subir a la lista de pistas con volumen">+ Pista</button>
         <button class="btn-xs btn-secondary-warm" onclick="sendMicClipToCloudForPc(${c.id})" title="Enviar toma a tu computador vía Render">☁️</button>
         <button class="ms-btn ${c.muted ? "mute-on" : ""}" onclick="toggleMicClipMute(${c.id})" title="Mute (M)">M</button>
@@ -2803,6 +2823,68 @@ function refreshLiveAudioMuting() {
   });
 }
 
+async function generateWaveformPeaks(arrayBuffer, numBars = 64) {
+  try {
+    initAudioEngine();
+    const decoded = await audioCtx.decodeAudioData(arrayBuffer.slice(0));
+    const ch = decoded.getChannelData(0);
+    const blockSize = Math.max(1, Math.floor(ch.length / numBars));
+    const peaks = [];
+    for (let i = 0; i < numBars; i++) {
+      let max = 0;
+      const start = i * blockSize;
+      const end = Math.min(ch.length, start + blockSize);
+      for (let j = start; j < end; j += 8) {
+        const abs = Math.abs(ch[j]);
+        if (abs > max) max = abs;
+      }
+      peaks.push(Math.max(0.08, Math.min(1, max)));
+    }
+    return peaks;
+  } catch (e) {
+    return Array.from({ length: numBars }, () => 0.25);
+  }
+}
+
+function drawTrackWaveformCanvas(canvasId, peaks, progressRatio = 0) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas || !Array.isArray(peaks)) return;
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  const barW = w / peaks.length;
+  peaks.forEach((p, idx) => {
+    const barH = Math.max(2, p * (h - 4));
+    const x = idx * barW;
+    const y = (h - barH) / 2;
+    ctx.fillStyle = (idx / peaks.length) <= progressRatio ? "#8ee0aa" : "#e88d38";
+    ctx.fillRect(x + 0.5, y, Math.max(1, barW - 1), barH);
+  });
+}
+
+function seekImportedAudioByClick(event, id) {
+  const item = state.importedAudioTracks.find(a => a.id === id);
+  if (!item || !item.audioEl || !isFinite(item.audioEl.duration)) return;
+  const rect = event.currentTarget.getBoundingClientRect();
+  const ratio = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+  const targetSec = ratio * item.audioEl.duration;
+  item.audioEl.currentTime = targetSec;
+  if (item.audioEl.paused) {
+    item.audioEl.play().catch(() => {});
+  }
+  drawTrackWaveformCanvas(`wave-imp-${id}`, item.peaks, ratio);
+  showToast(`⏩ Saltando a ${targetSec.toFixed(1)}s en "${item.name}"`);
+}
+
+function updateImportedAudioOffsetMs(id, msVal) {
+  const item = state.importedAudioTracks.find(a => a.id === id);
+  if (!item) return;
+  item.offsetMs = Number(msVal) || 0;
+  showToast(`↔ Ajuste de tiempo en "${item.name}": ${item.offsetMs >= 0 ? "+" : ""}${item.offsetMs} ms`);
+}
+
 function renderImportedAudioList() {
   const container = document.getElementById("imported-audio-list");
   if (!container) return;
@@ -2810,19 +2892,44 @@ function renderImportedAudioList() {
 
   container.innerHTML = state.importedAudioTracks.map(item => {
     const isEffectivelyMuted = item.muted || (anySolo && !item.solo);
+    const offsetMs = item.offsetMs || 0;
     return `
-    <div class="mic-clip-item" style="flex-direction:column; align-items:stretch; gap:0.3rem; margin-top:0.4rem; opacity:${isEffectivelyMuted ? "0.52" : "1"};">
+    <div class="mic-clip-item" style="flex-direction:column; align-items:stretch; gap:0.35rem; margin-top:0.45rem; opacity:${isEffectivelyMuted ? "0.52" : "1"}; padding:0.45rem;">
       <div style="display:flex; justify-content:space-between; align-items:center;">
-        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:130px;" title="${item.name}">🎵 ${item.name}</span>
+        <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:135px; font-weight:600;" title="${item.name}">🎵 ${item.name}</span>
         <div style="display:flex; gap:0.25rem;">
           <button class="ms-btn ${item.muted ? "mute-on" : ""}" onclick="toggleImportedAudioMute(${item.id})" title="Mute (M)">M</button>
           <button class="ms-btn ${item.solo ? "solo-on" : ""}" onclick="toggleImportedAudioSolo(${item.id})" title="Solo (S)">S</button>
           <button class="ms-btn" onclick="removeImportedAudio(${item.id})" title="Quitar">✕</button>
         </div>
       </div>
-      <input type="range" min="0" max="1" step="0.05" value="${item.volume}" oninput="setImportedAudioVolume(${item.id}, this.value)" style="width:100%; accent-color:var(--amber-primary);" />
+
+      <!-- FORMA DE ONDA REAL CLICABLE -->
+      <canvas id="wave-imp-${item.id}" width="220" height="26" onclick="seekImportedAudioByClick(event, ${item.id})"
+        style="width:100%; height:26px; background:#0d0b0a; border:1px solid var(--border-warm); border-radius:4px; cursor:pointer;"
+        title="Haz clic en cualquier punto de la onda para saltar allí"></canvas>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem; font-size:0.7rem; color:var(--text-muted);">
+        <span>Vol:</span>
+        <input type="range" min="0" max="1" step="0.05" value="${item.volume}" oninput="setImportedAudioVolume(${item.id}, this.value)" style="flex:1; accent-color:var(--amber-primary);" />
+        <label title="Compensar retraso de grabación (-200 a +200 ms)">↔ ms:
+          <input type="number" min="-200" max="200" step="10" value="${offsetMs}" onchange="updateImportedAudioOffsetMs(${item.id}, this.value)"
+            style="width:46px; padding:0.1rem 0.2rem; font-size:0.68rem; background:var(--bg-deep); color:var(--text-main); border:1px solid var(--border-warm); border-radius:3px;" />
+        </label>
+      </div>
     </div>`;
   }).join("");
+
+  // Dibujar formas de onda en cada canvas recién creado
+  state.importedAudioTracks.forEach(async (item) => {
+    if (!item.peaks && item.arrayBuffer) {
+      item.peaks = await generateWaveformPeaks(item.arrayBuffer, 64);
+    }
+    const ratio = (item.audioEl && isFinite(item.audioEl.duration) && item.audioEl.duration > 0)
+      ? item.audioEl.currentTime / item.audioEl.duration
+      : 0;
+    drawTrackWaveformCanvas(`wave-imp-${item.id}`, item.peaks, ratio);
+  });
 }
 
 function toggleImportedAudioMute(id) {
@@ -2869,24 +2976,30 @@ function syncAndPlayImportedAudios() {
   const targetTime = state.currentStep * stepSec;
   refreshLiveAudioMuting();
 
-  const playMedia = (el) => {
+  const playMedia = (el, offsetMs = 0) => {
     if (!el) return;
-    if (isFinite(el.duration) && targetTime < el.duration) {
-      el.currentTime = targetTime;
-      el.play().catch(() => {});
-    } else if (!isFinite(el.duration)) {
-      el.play().catch(() => {});
-    }
+    const adjustedStart = Math.max(0, targetTime - (offsetMs / 1000));
+    const delayStartMs = offsetMs > 0 && targetTime === 0 ? offsetMs : 0;
+
+    setTimeout(() => {
+      if (isFinite(el.duration) && adjustedStart < el.duration) {
+        el.currentTime = adjustedStart;
+        el.play().catch(() => {});
+      } else if (!isFinite(el.duration)) {
+        el.play().catch(() => {});
+      }
+    }, delayStartMs);
   };
 
-  state.importedAudioTracks.forEach(item => playMedia(item.audioEl));
-  state.micClips.forEach(clip => playMedia(clip.audioEl));
+  state.importedAudioTracks.forEach(item => playMedia(item.audioEl, item.offsetMs || 0));
+  state.micClips.forEach(clip => playMedia(clip.audioEl, clip.offsetMs || 0));
 }
 
 function pauseImportedAudios() {
   state.importedAudioTracks.forEach(item => item.audioEl.pause());
   state.micClips.forEach(clip => { if (clip.audioEl) clip.audioEl.pause(); });
   renderMicClips();
+  renderImportedAudioList();
 }
 
 function stopAndResetImportedAudios() {
@@ -2901,6 +3014,7 @@ function stopAndResetImportedAudios() {
     }
   });
   renderMicClips();
+  renderImportedAudioList();
 }
 
 // 13. EXPORTACIÓN MAESTRA WAV OFFLINE (16-BIT PCM + COLA DE 2s)
@@ -3136,12 +3250,78 @@ async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
       g.gain.value = item.volume;
       src.connect(g);
       g.connect(limiter);
-      src.start(0);
+      const offsetSec = (item.offsetMs || 0) / 1000;
+      if (offsetSec >= 0) {
+        src.start(offsetSec);
+      } else {
+        src.start(0, Math.abs(offsetSec));
+      }
     } catch (e) {}
   }
 
-  return await offlineCtx.startRendering();
+
+  const rawRendered = await offlineCtx.startRendering();
+  const applyMastering = document.getElementById("export-auto-mastering-check")?.checked;
+  if (!applyMastering) return rawRendered;
+
+  return await applyAcousticAutoMastering(rawRendered);
 }
+
+async function applyAcousticAutoMastering(inputBuffer) {
+  const sr = inputBuffer.sampleRate;
+  const len = inputBuffer.length;
+  const mCtx = new OfflineAudioContext(2, len, sr);
+
+  const src = mCtx.createBufferSource();
+  src.buffer = inputBuffer;
+
+  // 1. Filtro subsónico 35 Hz (limpia retumbos de bordón/micrófono)
+  const subCut = mCtx.createBiquadFilter();
+  subCut.type = "highpass";
+  subCut.frequency.value = 35;
+
+  // 2. Calidez orgánica en graves-medios (180 Hz, +1.2 dB)
+  const bodyWarmth = mCtx.createBiquadFilter();
+  bodyWarmth.type = "peaking";
+  bodyWarmth.frequency.value = 180;
+  bodyWarmth.Q.value = 0.9;
+  bodyWarmth.gain.value = 1.2;
+
+  // 3. Aire y claridad acústica (6.5 kHz, +2.2 dB)
+  const airShelf = mCtx.createBiquadFilter();
+  airShelf.type = "highshelf";
+  airShelf.frequency.value = 6500;
+  airShelf.gain.value = 2.2;
+
+  // 4. Compresor suave de bus + Limitador final -0.3 dBFS
+  const glueComp = mCtx.createDynamicsCompressor();
+  glueComp.threshold.value = -14;
+  glueComp.knee.value = 8;
+  glueComp.ratio.value = 2.5;
+  glueComp.attack.value = 0.015;
+  glueComp.release.value = 0.18;
+
+  const finalBrickwall = mCtx.createDynamicsCompressor();
+  finalBrickwall.threshold.value = -0.3;
+  finalBrickwall.knee.value = 0.0;
+  finalBrickwall.ratio.value = 20.0;
+  finalBrickwall.attack.value = 0.001;
+  finalBrickwall.release.value = 0.06;
+
+  src.connect(subCut);
+  subCut.connect(bodyWarmth);
+  bodyWarmth.connect(airShelf);
+  airShelf.connect(glueComp);
+  glueComp.connect(finalBrickwall);
+  finalBrickwall.connect(mCtx.destination);
+
+  src.start(0);
+  const mastered = await mCtx.startRendering();
+
+  // 5. Normalización de sonoridad integrada objetivo ~ -14 LUFS (RMS 0.19)
+  return normalizeBufferToTargetRms(mastered, 0.19);
+}
+
 function triggerBlobDownload(blob, filename) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -7071,5 +7251,207 @@ function handleTrackDroneDurationSelect(trackId, selectEl) {
     resizeDroneTrackDuration(trackId, sec);
   } else {
     resizeDroneTrackDuration(trackId, selectEl.value);
+  }
+}
+
+// ==========================================================================
+// ETAPA 3: INVITACIÓN COLABORATIVA POR ENLACE + ORNAMENTOS ANCESTRALES
+// ==========================================================================
+async function createCollaborativeInviteLink() {
+  const hostName = prompt("Tu nombre o proyecto para la invitación:", "Sesión Colaborativa") || "Sesión Colaborativa";
+  const payload = {
+    titulo: `🔗 Jam: ${hostName.trim()} (${state.bpm} BPM)`,
+    autor: hostName.trim(),
+    descripcion: "Invitación colaborativa abierta para grabar pistas encima.",
+    bpm: state.bpm,
+    scale: state.scale,
+    baseTuning: state.baseTuning,
+    timeSignature: state.timeSignature,
+    swing: state.swing,
+    tracks: state.tracks
+  };
+
+  try {
+    showToast("⏳ Creando enlace de sesión colaborativa en Render...");
+    const res = await fetch(`${BACKEND_URL}/api/comunidad/sesiones`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    const sessionId = data?.sesion?.id || data?.id;
+    if (!res.ok || !sessionId) throw new Error("No se pudo generar el ID de sesión");
+
+    const inviteUrl = `${window.location.origin}/?jam=${sessionId}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(inviteUrl);
+      showToast(`🔗 ¡Enlace copiado! Compártelo con otro músico: ${inviteUrl}`);
+    } else {
+      prompt("Copia y comparte este enlace con otro músico:", inviteUrl);
+    }
+  } catch (e) {
+    showToast("⚠ No se pudo crear el enlace en Render. Revisa tu conexión.");
+  }
+}
+
+async function checkAndLoadCollaborativeInviteUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const jamId = Number(params.get("jam"));
+    if (!jamId) return;
+
+    showToast("⏳ Abriendo sesión colaborativa invitada...");
+    const res = await fetch(`${BACKEND_URL}/api/comunidad/sesiones`);
+    const data = await res.json();
+    communitySessionsCache = data.sesiones || [];
+    const found = communitySessionsCache.find(s => Number(s.id) === jamId);
+    if (found) {
+      loadCommunitySessionIntoDaw(found.id);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  } catch (e) {}
+}
+
+window.addEventListener("load", () => {
+  setTimeout(checkAndLoadCollaborativeInviteUrl, 1500);
+});
+
+// BANCO DE FRASES Y ORNAMENTOS ANCESTRALES POR FAMILIA DE INSTRUMENTO
+function insertAncestralOrnamentToTrack(trackId) {
+  const track = state.tracks.find(t => t.id === trackId);
+  if (!track) return;
+  pushUndoState();
+
+  const inst = state.catalog.instrumentos.find(i => i.id === track.instrumentId) || state.catalog.instrumentos[0];
+  const rootMidi = noteNameToMidi(inst?.nota_raiz || "D3");
+  const scaleObj = SCALES_MAP[state.scale] || SCALES_MAP["Pentatónica Menor"];
+  const intervals = Array.from(scaleObj.intervals);
+  const third = intervals[1] || 3;
+  const fifth = intervals[2] || 7;
+  const octave = 12;
+
+  const timbre = inst?.timbre || "pluck_warm";
+  const startStep = state.currentStep % Math.max(16, state.totalSteps);
+  let phraseLabel = "";
+
+  if (timbre === "flute_breath" || timbre === "flute_warm" || timbre === "bowed_warm") {
+    // Trino expresivo de Quena / Shakuhachi / Erhu
+    phraseLabel = "Trino y Cadencia de Viento";
+    track.notes.push(
+      { midi: rootMidi + octave, step: startStep, len: 1, vel: 0.75 },
+      { midi: rootMidi + octave + third, step: startStep + 1, len: 1, vel: 0.9 },
+      { midi: rootMidi + octave, step: startStep + 2, len: 1, vel: 0.8 },
+      { midi: rootMidi + fifth, step: startStep + 3, len: 3, vel: 0.95 },
+      { midi: rootMidi, step: startStep + 6, len: 4, vel: 0.85 }
+    );
+  } else if (timbre === "drum_deep" || timbre === "drum_slap" || timbre === "udu_pot") {
+    // Repique ceremonial de Kultrún / Bombo Legüero / Tabla
+    phraseLabel = "Repique Ceremonial de Percusión";
+    track.notes.push(
+      { midi: rootMidi, step: startStep, len: 1, vel: 0.95 },
+      { midi: rootMidi + 5, step: startStep + 2, len: 1, vel: 0.7 },
+      { midi: rootMidi + 5, step: startStep + 3, len: 1, vel: 0.8 },
+      { midi: rootMidi, step: startStep + 4, len: 1, vel: 0.9 },
+      { midi: rootMidi + 7, step: startStep + 6, len: 1, vel: 0.85 },
+      { midi: rootMidi, step: startStep + 7, len: 2, vel: 1.0 }
+    );
+  } else if (timbre === "horn_drone" || timbre === "jawharp" || timbre === "sitar_buzz") {
+    // Llamado de Trutruka / Trompe / Sitar con armónicos
+    phraseLabel = "Llamado Armónico Ancestral";
+    track.notes.push(
+      { midi: rootMidi, step: startStep, len: 3, vel: 0.85 },
+      { midi: rootMidi + fifth, step: startStep + 3, len: 2, vel: 0.9 },
+      { midi: rootMidi + octave, step: startStep + 5, len: 4, vel: 0.95 }
+    );
+  } else {
+    // Arpegio fluido de Charango / Kora / Kalimba / Handpan
+    phraseLabel = "Arpegio Fluido de Cuerdas / Láminas";
+    const arpSteps = [0, third, fifth, octave, fifth, third, 0];
+    arpSteps.forEach((iv, i) => {
+      track.notes.push({
+        midi: rootMidi + iv,
+        step: startStep + i,
+        len: i === arpSteps.length - 1 ? 3 : 1,
+        vel: Number((0.72 + (i % 3) * 0.1).toFixed(2))
+      });
+    });
+  }
+
+  updateTotalStepsFromLongestTrack();
+  renderPianoRoll();
+  showToast(`🎶 ${phraseLabel} insertado en "${track.name}"`);
+}
+
+// ==========================================================================
+// AUTO-TUNE DE AUDIO REAL PARA TOMAS DE VOZ / MICRÓFONO
+// ==========================================================================
+async function applyVocalAutoTuneToMicClip(clipId) {
+  const clip = state.micClips.find(c => c.id === clipId);
+  if (!clip || !clip.arrayBuffer) return;
+
+  const strengthInput = prompt(
+    `🎯 Auto-Tune Vocal (Escala: ${state.scale} • La4 = ${state.baseTuning} Hz)\nIngresa intensidad de corrección de 10% (natural) a 100% (efecto moderno):`,
+    "75"
+  );
+  if (!strengthInput) return;
+  const strength = Math.max(0.1, Math.min(1.0, (Number(strengthInput) || 75) / 100));
+
+  try {
+    initAudioEngine();
+    showToast(`⏳ Procesando Auto-Tune vocal (${Math.round(strength * 100)}%)...`);
+
+    const decoded = await audioCtx.decodeAudioData(clip.arrayBuffer.slice(0));
+    const sr = decoded.sampleRate;
+    const ch0 = decoded.getChannelData(0);
+    const outBuf = audioCtx.createBuffer(decoded.numberOfChannels, decoded.length, sr);
+
+    const frameSize = Math.floor(sr * 0.05); // Ventanas de 50 ms con cruce suave
+    const hopSize = Math.floor(frameSize / 2);
+
+    for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+      const inData = decoded.getChannelData(ch);
+      const outData = outBuf.getChannelData(ch);
+
+      for (let start = 0; start < inData.length - frameSize; start += hopSize) {
+        const slice = inData.slice(start, start + frameSize);
+        const { hz, confidence, rms } = detectVocalPitchPro(slice, sr);
+
+        let ratio = 1.0;
+        if (rms > 0.012 && hz > 75 && hz < 950 && confidence >= 0.78) {
+          const targetMidi = quantizeVocalFreqToScale(hz, 0);
+          const targetHz = midiToFreq(targetMidi);
+          const exactRatio = targetHz / hz;
+          // Limitar salto máximo a +-3 semitonos para conservar timbre humano natural
+          if (exactRatio > 0.84 && exactRatio < 1.19) {
+            ratio = 1 + (exactRatio - 1) * strength;
+          }
+        }
+
+        // Resampleo con ventana Hann para evitar clics entre tramas
+        for (let i = 0; i < frameSize; i++) {
+          const hann = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (frameSize - 1)));
+          const readIdx = Math.min(frameSize - 1, Math.floor(i * ratio));
+          outData[start + i] += slice[readIdx] * hann;
+        }
+      }
+    }
+
+    normalizeBufferToTargetRms(outBuf, 0.22);
+    const wavBlob = audioBufferToWav(outBuf, 16);
+
+    if (clip.audioEl) clip.audioEl.pause();
+    if (clip.url) URL.revokeObjectURL(clip.url);
+
+    clip.url = URL.createObjectURL(wavBlob);
+    clip.arrayBuffer = await wavBlob.arrayBuffer();
+    clip.audioEl = new Audio(clip.url);
+    clip.audioEl.preload = "auto";
+    clip.audioEl.onended = () => renderMicClips();
+
+    if (!clip.name.includes("🎯")) clip.name = `${clip.name} 🎯(${Math.round(strength * 100)}%)`;
+    renderMicClips();
+    showToast(`✅ Auto-Tune aplicado a "${clip.name}"`);
+  } catch (err) {
+    showToast("⚠ No se pudo procesar el Auto-Tune en este audio.");
   }
 }

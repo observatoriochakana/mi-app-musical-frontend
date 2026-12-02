@@ -153,6 +153,7 @@
                 <button id="btn-master-tape-rec" class="transport-btn" onclick="toggleMasterTapeRecording()" title="Grabar todo lo que suena en vivo (Bordones, Base Rítmica, Teclado y Pistas)">📼 Grabar En Vivo</button>
                 <button class="transport-btn" onclick="openCommunityModal('sesiones')">🌍 Sesiones Abiertas</button>
                 <button class="transport-btn" onclick="openShareSessionModal()">📤 Compartir Sesión</button>
+                <button class="transport-btn" onclick="createCollaborativeInviteLink()" title="Generar enlace directo para que otro músico abra tu sesión y grabe encima">🔗 Invitar a Grabar</button>
                 <button class="btn-icon" onclick="toggleShortcutsModal(true)" title="Ver Atajos de Teclado REAPER">⌨</button>
       </div>
     </section>
@@ -746,6 +747,14 @@
         </button>
 
       </div>
+
+          <div style="background:var(--bg-deep); border:1px solid var(--amber-primary); border-radius:8px; padding:0.65rem 0.85rem; margin:0.75rem 0;">
+      <label class="checkbox-inline" style="font-weight:700; color:var(--amber-primary);">
+        <input type="checkbox" id="export-auto-mastering-check" checked />
+        ✨ Mastering Automático Acústico (-14 LUFS • Limpieza sub-grave + Aire Tiny Desk)
+      </label>
+      <p class="small-label" style="margin-top:0.2rem;">Equilibra graves de bordones, realza brillo natural de madera/viento y normaliza al estándar de streaming.</p>
+    </div>
 
       <div id="export-progress-status" class="feedback-msg" style="margin-top: 0.85rem; font-family: var(--font-mono);"></div>
     </div>
