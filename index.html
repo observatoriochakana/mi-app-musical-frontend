@@ -80,27 +80,17 @@
 
         <div class="catalog-filters">
           <input type="text" id="catalog-search" class="warm-input" placeholder="Buscar Trompe, Quena, Didgeridoo..." oninput="renderCatalog()" />
-          <select id="catalog-category-filter" class="warm-select" onchange="renderCatalog()">
+            <select id="catalog-category-filter" class="warm-select" onchange="renderCatalog()">
             <option value="ALL">Todas las categorías</option>
             <option value="Aborígenes">Aborígenes</option>
             <option value="Étnicos">Étnicos</option>
             <option value="Tradicionales">Tradicionales</option>
-          </select>
+            </select>
             <button class="btn-primary-warm btn-sm" onclick="openNewInstrumentModal()">+ Nuevo Instrumento</button>
         </div>
 
       </div>
-<div id="instruments-grid" class="instruments-grid" style="height: 310px; max-height: 310px; overflow-y: scroll; background: #1d1916; border: 1px solid #3f342c; border-radius: 12px; padding: 1rem;"></div>
-    </section>
-    <section class="jam-guide-section" style="text-align:center; background:linear-gradient(135deg, var(--bg-panel), #261e17); border:1px solid var(--amber-primary); border-radius:12px; padding:1.5rem; margin-top:1.5rem;">
-      <span class="hero-pill">MANUAL INTERACTIVO • GLOSARIO DE ESTUDIO</span>
-      <h2 style="color:var(--amber-primary); margin:0.5rem 0;">📖 Guía Completa de EthnoReaper Studio</h2>
-      <p class="muted-text" style="max-width:620px; margin:0 auto 1rem;">
-        Domina cada herramienta del estudio orgánico: Cinta Multipista, Bordones Multi-Instrumento, Tarareo a Pista, Afinador Organológico, Looper Acústico y todos los símbolos de consola.
-      </p>
-      <button class="btn-primary-warm" onclick="openFullUserGuideModal()" style="font-size:0.95rem; padding:0.65rem 1.4rem;">
-        ✨ Abrir Guía Completa y Diccionario de Símbolos
-      </button>
+    <div id="instruments-grid" class="instruments-grid" style="height: 310px; max-height: 310px; overflow-y: scroll; background: #1d1916; border: 1px solid #3f342c; border-radius: 12px; padding: 1rem;"></div>
     </section>
 
   </main>
