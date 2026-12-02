@@ -875,3 +875,36 @@ body.stage-performance-mode .pc-keyboard-dock {
 body.stage-performance-mode .daw-workspace {
   grid-template-columns: 260px 1fr 270px !important;
 }
+
+/* ==========================================================================
+   CUADRÍCULA UNIFORME DE BOTONES SUPERIORES EN TELÉFONO (MISMO ANCHO)
+   ========================================================================== */
+@media (max-width: 768px) {
+  .transport-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 0.5rem !important;
+  }
+
+  .transport-controls {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0.4rem !important;
+    width: 100% !important;
+  }
+
+  .transport-controls .transport-btn,
+  .transport-controls label.transport-btn {
+    width: 100% !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 0.52rem 0.4rem !important;
+    font-size: 0.78rem !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Ocultar Modo Escenario en teléfono (es solo para vista PC) */
+  #btn-stage-mode {
+    display: none !important;
+  }
+}

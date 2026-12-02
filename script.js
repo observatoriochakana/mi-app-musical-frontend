@@ -3120,13 +3120,19 @@ function buildOfflineImpulse(ctx, durationSec, decayRate) {
 }
 
 function openExportModal() {
-  if (!requireProAuth(() => openExportModal())) return;
-  document.getElementById("export-progress-status").textContent = "";
-  document.getElementById("export-master-modal").classList.remove("hidden");
+  if (!isUserAuthenticated()) {
+    openAuthModal("🔒 Ingresa tu correo autorizado para Exportar Master.");
+    return;
+  }
+  ensureExportCodecsLoaded();
+  const statusEl = document.getElementById("export-progress-status");
+  if (statusEl) statusEl.textContent = "";
+  const modal = document.getElementById("export-master-modal");
+  if (modal) modal.classList.remove("hidden");
 }
 
 function closeExportModal() {
-  document.getElementById("export-master-modal").classList.add("hidden");
+  document.getElementById("export-master-modal")?.classList.add("hidden");
 }
 
 async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
@@ -4449,21 +4455,43 @@ async function saveCurrentProject() {
 }
 
 
-function exportProjectFileEthno() {
-  if (!requireProAuth(() => exportProjectFileEthno())) return;
+async function exportProjectFileEthno() {
+  if (!isUserAuthenticated()) {
+    openAuthModal("🔒 Ingresa tu correo autorizado para guardar proyectos.");
+    return;
+  }
+
   const title = prompt("Nombre del proyecto EthnoReaper:", `Sesion_${state.bpm}BPM`);
   if (!title) return;
 
+  showToast("⏳ Preparando archivo de proyecto (.ethno)...");
+
+  // Convertir tomas de micrófono a Base64 ligero para que también se guarden en el proyecto
+  const savedMicClips = [];
+  for (const clip of state.micClips) {
+    if (clip.arrayBuffer) {
+      try {
+        const b64 = await new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(new Blob([clip.arrayBuffer], { type: "audio/wav" }));
+        });
+        savedMicClips.push({ name: clip.name, volume: clip.volume, markers: clip.markers || [], dataUrl: b64 });
+      } catch (e) {}
+    }
+  }
+
   const projectPayload = {
-    version: "EthnoReaper-2.0",
+    version: "EthnoReaper-2.5",
     savedAt: new Date().toISOString(),
-    title,
+    title: title.trim(),
     bpm: state.bpm,
     swing: state.swing,
     scale: state.scale,
     baseTuning: state.baseTuning,
     timeSignature: state.timeSignature,
     tracks: state.tracks,
+    micClipsData: savedMicClips,
     fxMaster: {
       reverbSpace: document.getElementById("fx-reverb-space")?.value || "Sala",
       reverbMix: document.getElementById("fx-reverb-mix")?.value || 0,
@@ -4479,10 +4507,11 @@ function exportProjectFileEthno() {
   };
 
   const blob = new Blob([JSON.stringify(projectPayload, null, 2)], { type: "application/json" });
-  const safeName = title.replace(/[^a-zA-Z0-9_-]/g, "_");
+  const safeName = title.trim().replace(/[^a-zA-Z0-9_-]/g, "_") || "Proyecto_EthnoReaper";
   triggerBlobDownload(blob, `${safeName}.ethno`);
   showToast(`💾 Proyecto guardado: ${safeName}.ethno`);
 }
+
 
 async function importProjectFileEthno(fileList) {
   if (!fileList || fileList.length === 0) return;
@@ -4534,6 +4563,21 @@ async function importProjectFileEthno(fileList) {
 
     state.tracks = data.tracks;
     state.activeTrackId = state.tracks[0]?.id || null;
+     if (Array.isArray(data.micClipsData) && data.micClipsData.length > 0) {
+   for (const mc of data.micClipsData) {
+     try {
+       const r = await fetch(mc.dataUrl);
+       const buf = await r.arrayBuffer();
+       const url = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
+       const audioEl = new Audio(url);
+       audioEl.preload = "auto";
+       audioEl.onended = () => renderMicClips();
+       state.micClips.push({ id: Date.now() + Math.random(), name: mc.name, url, arrayBuffer: buf, audioEl, volume: mc.volume || 0.9, muted: false, solo: false, markers: mc.markers || [] });
+     } catch (e) {}
+   }
+   renderMicClips();
+ }
+
 
     if (data.fxMaster) {
       document.getElementById("fx-reverb-space").value = data.fxMaster.reverbSpace || "Sala";
@@ -7173,13 +7217,6 @@ const flacUrl = ["https:/", "cdn.jsdelivr.net", "npm", "libflacjs@5.4.0", "dist"
 
   return codecsLoadedPromise;
 }
-
-// Sobrescribir openExportModal para precargar MP3/FLAC en segundo plano solo cuando se abre
-const _origOpenExportModal = openExportModal;
-openExportModal = function () {
-  ensureExportCodecsLoaded();
-  _origOpenExportModal();
-};
 
 // Conectar Paisaje Natural al abrir la pestaña de Bordones
 const _origRenderDroneVoicesConsole = renderDroneVoicesConsole;
