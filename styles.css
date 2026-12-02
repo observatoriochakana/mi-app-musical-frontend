@@ -778,3 +778,63 @@ button, select, input[type="range"], .pc-key-btn, .style-preset-btn {
     padding: 1rem !important;
   }
 }
+
+/* ==========================================================================
+   PALETA ANCESTRAL DIFERENCIADA POR ZONAS DEL ESTUDIO DAW
+   ========================================================================== */
+
+/* 1. Barra Superior de Transporte: Obsidiana & Cobre Ancestral */
+.transport-bar {
+  background: linear-gradient(180deg, #16110d 0%, #0f0b08 100%) !important;
+  border-bottom: 2px solid #c85a32 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+/* 2. Barra de Contexto (Estilo, Escala, Afinación): Greda y Terracota */
+.studio-context-strip {
+  background: linear-gradient(90deg, #2b1a13 0%, #221610 100%) !important;
+  border-bottom: 1px solid #8c4327 !important;
+  border-left: 5px solid #c85a32 !important;
+}
+
+.studio-context-strip label {
+  color: #f2b880 !important;
+  font-weight: 600;
+}
+
+/* 3. Panel Izquierdo (Pistas TCP, Micrófono e Importar): Madera Nativa & Bosque */
+.tracks-panel {
+  background: linear-gradient(180deg, #181c17 0%, #141713 100%) !important;
+  border-right: 2px solid #3c4a3a !important;
+}
+
+.tracks-panel .panel-header h3,
+.mic-recorder-box h5 {
+  color: #82c498 !important;
+}
+
+.track-tcp {
+  background: #1f251e !important;
+  border-color: #364234 !important;
+  border-left: 4px solid #589a70 !important;
+}
+
+.track-tcp.selected {
+  background: #273026 !important;
+  border-color: #82c498 !important;
+}
+
+/* 4. Panel Derecho (FX Rack & Master): Bronce Ceremonial & Ocre Tierra */
+.fx-rack-panel {
+  background: linear-gradient(180deg, #231b12 0%, #1a140d 100%) !important;
+  border-left: 2px solid #755329 !important;
+}
+
+.fx-rack-panel .panel-header-row h3 {
+  color: #f0a848 !important;
+}
+
+.fx-rack-panel .fx-module {
+  background: #2b2116 !important;
+  border-color: #573e20 !important;
+}

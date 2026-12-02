@@ -1552,7 +1552,20 @@ function renderPianoRoll() {
 
           <label>Frec. Fina (cents):
             <input type="number" min="-100" max="100" step="5" value="${detuneCents}" style="width:58px; padding:0.2rem;" onchange="updateTrackTransform(${track.id}, 'detuneCents', this.value)" title="Afinación fina en cents (-100 a +100)" />
-          </label>
+                      ${track.droneSourceConfig ? `
+          <label style="color:var(--amber-primary); font-weight:700;">⏱ Duración Bordón (${track.droneDurationSec || 30}s):
+            <select class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.75rem;" onchange="resizeDroneTrackDuration(${track.id}, this.value)">
+              <option value="15" ${track.droneDurationSec === 15 ? "selected" : ""}>15 seg</option>
+              <option value="30" ${track.droneDurationSec === 30 ? "selected" : ""}>30 seg</option>
+              <option value="60" ${track.droneDurationSec === 60 ? "selected" : ""}>1 min (60s)</option>
+              <option value="120" ${track.droneDurationSec === 120 ? "selected" : ""}>2 min (120s)</option>
+              <option value="180" ${track.droneDurationSec === 180 ? "selected" : ""}>3 min (180s)</option>
+              <option value="300" ${track.droneDurationSec === 300 ? "selected" : ""}>5 min (300s)</option>
+              <option value="-1">Igualar a pista más larga</option>
+            </select>
+          </label>` : ""}
+
+            </label>
         </div>
 
         <div class="tape-activity-bar">
@@ -3662,9 +3675,23 @@ function applyMusicalStyle(styleId, replaceAll = true) {
     state.tracks = [];
   }
 
+  // Calcular duración deseada de la base del estilo
+  const stepSec = 60 / state.bpm / 4;
+  let desiredSec = Number(document.getElementById("studio-style-duration")?.value || 30);
+  if (desiredSec <= 0) {
+    desiredSec = 30;
+    state.importedAudioTracks.forEach(a => {
+      if (a.audioEl && isFinite(a.audioEl.duration) && a.audioEl.duration > desiredSec) desiredSec = a.audioEl.duration;
+    });
+    state.micClips.forEach(c => {
+      if (c.audioEl && isFinite(c.audioEl.duration) && c.audioEl.duration > desiredSec) desiredSec = c.audioEl.duration;
+    });
+  }
+  const targetStepsCount = Math.max(64, Math.ceil(desiredSec / stepSec));
+
   const createdTracks = [];
   if (Array.isArray(st.plantilla_pistas) && st.plantilla_pistas.length > 0) {
-    st.plantilla_pistas.forEach((instName, idx) => {
+    st.plantilla_pistas.forEach((instName) => {
       const found = state.catalog.instrumentos.find(i => i.nombre.toLowerCase().includes(instName.toLowerCase()));
       const tr = addNewTrack(found ? found.id : null);
       tr.name = `${tr.name} (${st.nombre.split(" ")[0]})`;
@@ -3674,16 +3701,15 @@ function applyMusicalStyle(styleId, replaceAll = true) {
     });
   }
 
-  // Generar patrones solo en las pistas recién insertadas
   const scaleObj = SCALES_MAP[st.escala_cuantizacion] || SCALES_MAP["Pentatónica Menor"];
   const intervals = Array.from(scaleObj.intervals);
   const isTernary = (st.compas || "4/4") === "6/8" || (st.compas || "4/4") === "3/4";
   const stepUnit = isTernary ? 3 : 4;
 
   createdTracks.forEach((track, idx) => {
-    const inst = state.catalog.instrumentos.find(i => i.id === track.instrumentId) || state.catalog.instrumentos;
+    const inst = state.catalog.instrumentos.find(i => i.id === track.instrumentId) || state.catalog.instrumentos[0];
     const rootMidi = noteNameToMidi(inst?.nota_raiz || "C3");
-    for (let step = 0; step < state.totalSteps; step += (isTernary ? 3 : 2)) {
+    for (let step = 0; step < targetStepsCount; step += (isTernary ? 3 : 2)) {
       if (idx === 0 && step % stepUnit === 0) {
         const deg = intervals[Math.floor(step / stepUnit) % intervals.length] || 0;
         track.notes.push({ midi: rootMidi + deg + 12, step, len: 2, vel: 0.9 });
@@ -3696,13 +3722,13 @@ function applyMusicalStyle(styleId, replaceAll = true) {
     }
   });
 
+  updateTotalStepsFromLongestTrack();
   renderTracksTCP();
   renderPianoRoll();
   showToast(replaceAll
-    ? `✨ Estilo "${st.nombre}" cargado como proyecto base`
-    : `➕ ${createdTracks.length} pistas de "${st.nombre}" sumadas a tu proyecto`);
+    ? `✨ Base "${st.nombre}" cargada (${Math.round(desiredSec)}s)`
+    : `➕ ${createdTracks.length} pistas de "${st.nombre}" sumadas (${Math.round(desiredSec)}s)`);
 }
-
 
 function generateArrangedGrooveFromBlocks(blocks) {
   const scaleObj = SCALES_MAP[state.scale] || SCALES_MAP["Pentatónica Menor"];
@@ -5586,7 +5612,7 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ==========================================================================
-// MÓDULO BORDÓN MULTI-INSTRUMENTO (CONSOLA DE BORDONES INDEPENDIENTES)
+// MÓDULO BORDÓN MULTI-INSTRUMENTO (CONSOLA DE BORDONES + DURACIÓN AJUSTABLE)
 // ==========================================================================
 let droneVoicesList = [
   {
@@ -5597,7 +5623,8 @@ let droneVoicesList = [
     harmony: "fifth", // Tónica + 5ª
     detuneCents: 0,
     pulseMode: "continuous", // continuous | 1x | 0.5x | 2x | ternary
-    volume: 0.45,
+    targetDurationSec: 30,   // Duración inicial en segundos (30s por defecto)
+    volume: 0.55,
     pan: 0,
     reverb: 0.25,
     echo: 0.15,
@@ -5615,7 +5642,8 @@ function addDroneVoiceCard() {
     harmony: "root",
     detuneCents: 0,
     pulseMode: "continuous",
-    volume: 0.40,
+    targetDurationSec: 30,
+    volume: 0.50,
     pan: droneVoicesList.length % 2 === 0 ? -0.25 : 0.25,
     reverb: 0.2,
     echo: 0,
@@ -5645,8 +5673,10 @@ function toggleDroneVoiceActive(id) {
   if (!d) return;
   if (d.active) {
     stopDroneVoiceEngine(id);
+    showToast("⏹ Bordón detenido");
   } else {
     startDroneVoiceEngine(id);
+    showToast("🌬 Bordón encendido");
   }
   renderDroneVoicesConsole();
 }
@@ -5683,8 +5713,19 @@ function renderDroneVoicesConsole() {
             </button>
             <strong style="color:var(--amber-primary);">Bordón #${idx + 1}</strong>
           </div>
-          <div style="display:flex; gap:0.35rem;">
-            <button class="btn-xs btn-secondary-warm" onclick="promoteDroneToTrack(${d.id})" title="Convertir este bordón en una pista del mezclador">+ Sumar como Pista</button>
+          <div style="display:flex; gap:0.35rem; align-items:center; flex-wrap:wrap;">
+            <label class="small-label">Duración Pista:
+              <select class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.75rem;" onchange="updateDroneVoiceParam(${d.id}, 'targetDurationSec', this.value)">
+                <option value="15" ${d.targetDurationSec === 15 ? "selected" : ""}>15 seg</option>
+                <option value="30" ${d.targetDurationSec === 30 ? "selected" : ""}>30 seg</option>
+                <option value="60" ${d.targetDurationSec === 60 ? "selected" : ""}>1 min (60s)</option>
+                <option value="120" ${d.targetDurationSec === 120 ? "selected" : ""}>2 min (120s)</option>
+                <option value="180" ${d.targetDurationSec === 180 ? "selected" : ""}>3 min (180s)</option>
+                <option value="300" ${d.targetDurationSec === 300 ? "selected" : ""}>5 min (300s)</option>
+                <option value="-1" ${d.targetDurationSec === -1 ? "selected" : ""}>Igual a pista más larga</option>
+              </select>
+            </label>
+            <button class="btn-xs btn-primary-warm" onclick="promoteDroneToTrack(${d.id})" title="Crear pista con esta duración en la Cinta Multipista">+ Crear Pista Bordón</button>
             <button class="btn-xs btn-danger" onclick="removeDroneVoiceCard(${d.id})" title="Eliminar bordón">✕</button>
           </div>
         </div>
@@ -5757,8 +5798,9 @@ async function startDroneVoiceEngine(id) {
   const d = droneVoicesList.find(item => item.id === id);
   if (!d) return;
   initAudioEngine();
+  if (audioCtx.state === "suspended") await audioCtx.resume();
 
-  const inst = state.catalog.instrumentos.find(i => i.id === d.instrumentId) || state.catalog.instrumentos;
+  const inst = state.catalog.instrumentos.find(i => i.id === Number(d.instrumentId)) || state.catalog.instrumentos[0];
   await ensureInstrumentSamplesDecoded(inst);
 
   d.active = true;
@@ -5769,8 +5811,8 @@ async function startDroneVoiceEngine(id) {
   let noteDurSec = (beatMs / 1000) * 0.85;
 
   if (d.pulseMode === "continuous") {
-    intervalMs = 1800; // Superposición cruzada cada 1.8s para bordón infinito sin cortes
-    noteDurSec = 2.4;
+    intervalMs = 1500;
+    noteDurSec = 2.2;
   } else if (d.pulseMode === "0.5x") {
     intervalMs = beatMs * 2;
     noteDurSec = (beatMs * 1.8) / 1000;
@@ -5795,7 +5837,7 @@ async function startDroneVoiceEngine(id) {
     state.baseTuning = origTuning * Math.pow(2, (d.detuneCents || 0) / 1200);
 
     intervals.forEach((iv, idx) => {
-      const voiceGain = idx === 0 ? d.volume : d.volume * 0.65;
+      const voiceGain = idx === 0 ? d.volume : d.volume * 0.68;
       triggerInstrumentVoice(
         audioCtx,
         droneFxChain,
@@ -5835,10 +5877,62 @@ function refreshEthnicDronePitch() {
   });
 }
 
+function fillTrackWithDronePattern(track, droneConfig, desiredSec) {
+  const stepSec = 60 / state.bpm / 4;
+  let targetSec = Number(desiredSec);
+
+  // Si eligió "Igual a pista más larga" (-1), calcular la duración máxima de las otras pistas
+  if (targetSec <= 0) {
+    targetSec = 16; // Mínimo 16 segundos si aún no hay otras pistas
+    state.importedAudioTracks.forEach(a => {
+      if (a.audioEl && isFinite(a.audioEl.duration) && a.audioEl.duration > targetSec) targetSec = a.audioEl.duration;
+    });
+    state.micClips.forEach(c => {
+      if (c.audioEl && isFinite(c.audioEl.duration) && c.audioEl.duration > targetSec) targetSec = c.audioEl.duration;
+    });
+    state.tracks.forEach(t => {
+      if (t.id !== track.id && Array.isArray(t.notes) && t.notes.length > 0) {
+        const last = Math.max(...t.notes.map(n => (n.step || 0) + (n.len || 1)));
+        if (last * stepSec > targetSec) targetSec = last * stepSec;
+      }
+    });
+  }
+
+  const totalTargetSteps = Math.max(16, Math.ceil(targetSec / stepSec));
+  const intervals = getDroneHarmonyIntervals(droneConfig.harmony);
+  const stepStride = droneConfig.pulseMode === "continuous" ? 16 : droneConfig.pulseMode === "0.5x" ? 8 : droneConfig.pulseMode === "2x" ? 2 : droneConfig.pulseMode === "ternary" ? 3 : 4;
+  const noteLen = droneConfig.pulseMode === "continuous" ? 16 : Math.max(1, Math.floor(stepStride * 0.85));
+
+  track.notes = [];
+  for (let step = 0; step < totalTargetSteps; step += stepStride) {
+    intervals.forEach((iv, idx) => {
+      track.notes.push({
+        midi: droneConfig.rootMidi + iv,
+        step,
+        len: Math.min(noteLen, totalTargetSteps - step),
+        vel: idx === 0 ? 0.9 : 0.65
+      });
+    });
+  }
+
+  track.droneDurationSec = Math.round(targetSec);
+  updateTotalStepsFromLongestTrack();
+}
+
+function resizeDroneTrackDuration(trackId, newSecVal) {
+  const tr = state.tracks.find(t => t.id === trackId);
+  if (!tr || !tr.droneSourceConfig) return;
+  pushUndoState();
+  fillTrackWithDronePattern(tr, tr.droneSourceConfig, Number(newSecVal));
+  renderPianoRoll();
+  showToast(`⏱ Duración de "${tr.name}" ajustada a ${tr.droneDurationSec}s`);
+}
+
 function promoteDroneToTrack(id) {
   const d = droneVoicesList.find(item => item.id === id);
   if (!d) return;
   pushUndoState();
+
   const newTrack = addNewTrack(d.instrumentId);
   newTrack.name = `🌬 Bordón (${newTrack.name})`;
   newTrack.volume = d.volume;
@@ -5847,25 +5941,19 @@ function promoteDroneToTrack(id) {
   newTrack.fx.reverb = d.reverb;
   newTrack.fx.echo = d.echo;
 
-  const intervals = getDroneHarmonyIntervals(d.harmony);
-  const stepStride = d.pulseMode === "continuous" ? 16 : d.pulseMode === "0.5x" ? 8 : d.pulseMode === "2x" ? 2 : d.pulseMode === "ternary" ? 3 : 4;
-  const noteLen = d.pulseMode === "continuous" ? 16 : Math.max(1, Math.floor(stepStride * 0.85));
+  // Guardar configuración del bordón en la pista para permitir redimensionarla después
+  newTrack.droneSourceConfig = {
+    rootMidi: d.rootMidi,
+    harmony: d.harmony,
+    pulseMode: d.pulseMode
+  };
 
-  for (let step = 0; step < state.totalSteps; step += stepStride) {
-    intervals.forEach((iv, idx) => {
-      newTrack.notes.push({
-        midi: d.rootMidi + iv,
-        step,
-        len: noteLen,
-        vel: idx === 0 ? 0.9 : 0.65
-      });
-    });
-  }
+  fillTrackWithDronePattern(newTrack, newTrack.droneSourceConfig, d.targetDurationSec);
 
   switchEditorTab("multitrack");
   renderTracksTCP();
   renderPianoRoll();
-  showToast(`🌬 Bordón añadido a la Cinta Multipista: "${newTrack.name}"`);
+  showToast(`🌬 Pista de Bordón creada (${newTrack.droneDurationSec}s) en Cinta Multipista`);
 }
 
 // ==========================================================================
@@ -6869,3 +6957,58 @@ renderDroneVoicesConsole = function () {
   _origRenderDroneVoicesConsole();
   renderNatureSoundscapeUI();
 };
+
+// ==========================================================================
+// AUTO-BALANCE INTELIGENTE DE MEZCLA (PLANOS SONOROS TINY DESK)
+// ==========================================================================
+function autoBalanceStudioMix() {
+  pushUndoState();
+  let adjustedCount = 0;
+
+  // 1. Nivelar pistas de Instrumentos y Bordones según su función
+  state.tracks.forEach((tr, idx) => {
+    const inst = state.catalog.instrumentos.find(i => i.id === tr.instrumentId) || state.catalog.instrumentos[0];
+    const isDrone = Boolean(tr.droneSourceConfig) || tr.name.includes("Bordón");
+    const isPerc = ["drum_deep", "drum_slap", "udu_pot"].includes(inst?.timbre);
+    const isBass = inst?.timbre === "bass_upright";
+
+    if (isDrone) {
+      tr.volume = 0.45; // Colchón armónico suave sin tapar melodías
+    } else if (isPerc || isBass) {
+      tr.volume = 0.72; // Base rítmica firme
+      tr.pan = 0;
+    } else if (tr.name.includes("Tarareo") || idx === 0) {
+      tr.volume = 0.85; // Melodía principal clara
+    } else {
+      tr.volume = 0.65; // Acompañamientos armónicos
+      tr.pan = idx % 2 === 0 ? -0.25 : 0.25; // Apertura estéreo natural
+    }
+    adjustedCount++;
+  });
+
+  // 2. Dar protagonismo a las pistas de Voz / Micrófono / Audio importado
+  state.importedAudioTracks.forEach(item => {
+    const isVoice = item.name.includes("Voz") || item.name.includes("Mic") || item.name.includes("Idea");
+    item.volume = isVoice ? 0.92 : 0.75;
+    if (item.audioEl) item.audioEl.volume = item.volume;
+    adjustedCount++;
+  });
+
+  state.micClips.forEach(clip => {
+    clip.volume = 0.92;
+    if (clip.audioEl) clip.audioEl.volume = 0.92;
+    adjustedCount++;
+  });
+
+  // 3. Nivelar Bordones activos en vivo si hay alguno encendido
+  if (Array.isArray(droneVoicesList)) {
+    droneVoicesList.forEach(d => {
+      if (d.active) d.volume = 0.42;
+    });
+  }
+
+  renderTracksTCP();
+  renderImportedAudioList();
+  renderPianoRoll();
+  showToast(`⚖️ Auto-Balance aplicado a ${adjustedCount} pista(s): Voces al frente, Bordones cálidos y Apertura Estéreo`);
+}
