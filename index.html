@@ -958,58 +958,50 @@
 
 <!-- MODAL GUÍA COMPLETA Y GLOSARIO DE SÍMBOLOS -->
 <!-- MODAL GUÍA COMPLETA CON ACORDEONES DESPLEGABLES -->
-<div id="full-user-guide-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeFullUserGuideModal()">
-  <div class="modal-box" style="max-width: 860px; max-height: 90vh; overflow-y: auto; border: 1px solid var(--amber-primary);">
-    <div class="modal-header" style="border-bottom: 1px solid var(--border-warm); padding-bottom: 0.7rem;">
-      <div>
-        <span class="hero-pill">MANUAL INTERACTIVO • ESTUDIO ORGÁNICO</span>
-        <h2 style="color:var(--amber-primary); margin-top:0.3rem;">📖 Guía Completa — EthnoReaper Studio</h2>
-      </div>
-      <button class="btn-icon" onclick="closeFullUserGuideModal()">✕</button>
+    <!-- ACORDEÓN 3: EJEMPLOS Y RECETAS PRÁCTICAS DE ESTUDIO -->
+    <div onclick="toggleGuideAccordion('guide-recipes-body', 'guide-recipes-arrow')" style="color:var(--sage-green); margin:0.6rem 0; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.65rem 0.9rem; border-radius:8px; border:1px solid #49875d; font-weight:700;">
+      <span>💡 3. Recetas y Ejemplos Prácticos de Producción (Trucos Pro)</span>
+      <span id="guide-recipes-arrow">▼</span>
     </div>
-
-    <!-- ACORDEÓN 1: MÓDULOS PRINCIPALES DEL ESTUDIO -->
-    <div onclick="toggleGuideAccordion('guide-modules-body', 'guide-modules-arrow')" style="color:var(--amber-primary); margin:1rem 0 0.5rem; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.65rem 0.9rem; border-radius:8px; border:1px solid var(--border-warm); font-weight:700;">
-      <span>🎛 Módulos del Estudio (Cinta Multipista, Bordones, Tarareo y Afinador)</span>
-      <span id="guide-modules-arrow">▼</span>
-    </div>
-    <div id="guide-modules-body" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(250px, 1fr)); gap:0.8rem; margin-bottom:0.8rem;">
-      <div class="tape-lane-card active-lane">
-        <h4 style="color:var(--amber-primary);">🎚 1. Cinta Multipista de Estudio</h4>
-        <p class="muted-text" style="font-size:0.82rem;">Cada pista es un canal independiente. Cambia su <strong>Instrumento original</strong>, multiplica su <strong>Tempo (0.5x a 2.0x)</strong>, transpone <strong>Tono (st)</strong> y ajusta su <strong>Frecuencia Fina (cents)</strong> sin afectar el resto.</p>
+    <div id="guide-recipes-body" class="guide-searchable-section" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:0.75rem; margin-bottom:0.8rem;">
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green);">
+        <h4 style="color:var(--sage-green);">🌀 Ejemplo 1: Batimento Binaural en Bordón</h4>
+        <p class="muted-text" style="font-size:0.8rem;">Enciende el <strong>Bordón #1</strong> con <em>Didgeridoo</em> o <em>Sitar</em> en <strong>D2</strong> a <strong>0 cents</strong> (Pan <strong>-0.4</strong>). Añade el <strong>Bordón #2</strong> igual en <strong>D2</strong> pero súbelo a <strong>+7 cents</strong> (Pan <strong>+0.4</strong>). Crearás una pulsación orgánica hipnótica estilo Tambura o Siku.</p>
       </div>
-      <div class="tape-lane-card active-lane">
-        <h4 style="color:var(--amber-primary);">🌬 2. Bordones y Naturaleza</h4>
-        <p class="muted-text" style="font-size:0.82rem;">Enciende múltiples bordones simultáneos con <strong>cualquier instrumento</strong> de la app, elige intervalos (5ª, 4ª, 8ª), desafinación en cents, pulso rítmico y suma <strong>Paisajes Naturales</strong> (Viento, Agua, Fogata).</p>
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green);">
+        <h4 style="color:var(--sage-green);">🏔 Ejemplo 2: Arquitectura de 3 Capas</h4>
+        <p class="muted-text" style="font-size:0.8rem;"><strong>1. Tierra:</strong> Bordón <em>Trutruka</em> continuo en D2 (Reverb 15%).<br><strong>2. Cuerpo:</strong> Bordón <em>Trompe</em> en D3, armonía 1+5ª, <strong>Pulso 6/8</strong>.<br><strong>3. Cielo:</strong> <em>Quena</em> o <em>Ocarina</em> improvisando con Preset Master <strong>🏔 Cañón</strong> + <strong>🍃 Brisa del Valle</strong>.</p>
       </div>
-      <div class="tape-lane-card active-lane">
-        <h4 style="color:var(--amber-primary);">🎤 3. Tarareo → Pista Oficial</h4>
-        <p class="muted-text" style="font-size:0.82rem;">Canta o silba tu melodía y pulsa <strong>⏹ Parar</strong>. Escucha la toma limpia con <strong>▶ Escuchar</strong> y decide si la integras al estudio con <strong>✅ Aceptar como Pista</strong> o la descartas.</p>
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green);">
+        <h4 style="color:var(--sage-green);">🎯 Ejemplo 3: Auto-Tune Natural vs. Moderno</h4>
+        <p class="muted-text" style="font-size:0.8rem;"><strong>Canto Folclórico / Quena:</strong> Intensidad <strong>35%</strong> y Velocidad <strong>130 ms</strong> (respeta vibratos y glissandos).<br><strong>Folktrónica / Trap Andino:</strong> Intensidad <strong>100%</strong> y Velocidad <strong>15 ms</strong> en escala <em>Pentatónica Menor</em> a <strong>432 Hz</strong>.</p>
       </div>
-      <div class="tape-lane-card active-lane">
-        <h4 style="color:var(--amber-primary);">🎯 4. Afinador Pro Organológico</h4>
-        <p class="muted-text" style="font-size:0.82rem;">Calibra instrumentos de <strong>Cordófonos, Aerófonos, Membranófonos, Idiófonos y Electrófonos</strong> sincronizados a la afinación maestra (432 Hz, 110 Hz, 440 Hz) o escucha los tonos guía.</p>
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid var(--sage-green);">
+        <h4 style="color:var(--sage-green);">📱➡💻 Ejemplo 4: Flujo Teléfono a PC</h4>
+        <p class="muted-text" style="font-size:0.8rem;">Graba una idea con tu instrumento real en el celular usando <strong>🔴 Grabar Voz/Inst</strong> (conteo 5s), recorta silencios con <strong>✂</strong> y pulsa <strong>☁️</strong>. Luego abre tu PC, pulsa <strong>📥 Toma Móvil</strong>, aplica <strong>⚖️ Auto-Balance</strong> y exporta en <strong>WAV 24-bit</strong>.</p>
       </div>
     </div>
 
-    <!-- ACORDEÓN 2: DICCIONARIO COMPLETO DE SÍMBOLOS E ÍCONOS -->
+    <!-- ACORDEÓN 4: DICCIONARIO COMPLETO DE SÍMBOLOS E ÍCONOS -->
     <div onclick="toggleGuideAccordion('guide-symbols-body', 'guide-symbols-arrow')" style="color:var(--amber-primary); margin:0.6rem 0; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.65rem 0.9rem; border-radius:8px; border:1px solid var(--border-warm); font-weight:700;">
-      <span>🔣 Diccionario Completo de Símbolos e Íconos de la App</span>
+      <span>🔣 4. Diccionario Completo de Símbolos e Íconos de la App</span>
       <span id="guide-symbols-arrow">▼</span>
     </div>
-    <div id="guide-symbols-body" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(240px, 1fr)); gap:0.5rem; font-size:0.8rem;">
-      <div class="fs-item"><span><strong>▶ / ⏸ / ⏹</strong></span><span class="muted-text">Play, Pausa y Stop maestro</span></div>
-      <div class="fs-item"><span><strong>⏺ / 📼</strong></span><span class="muted-text">Grabar notas MIDI / Grabar Mezcla En Vivo WAV</span></div>
-      <div class="fs-item"><span><strong>🔁</strong></span><span class="muted-text">Activar Loop continuo / Pedalera Looper</span></div>
-      <div class="fs-item"><span><strong>⏱ Click</strong></span><span class="muted-text">Metrónomo acústico sincronizado al BPM</span></div>
-      <div class="fs-item"><span><strong>M / S / FX</strong></span><span class="muted-text">Mute (Silenciar), Solo (Aislar) y Efectos de canal</span></div>
-      <div class="fs-item"><span><strong>🔒 / 🧬</strong></span><span class="muted-text">Instrumento Sellado / Crear Variante propia</span></div>
-      <div class="fs-item"><span><strong>🌍 / 📤</strong></span><span class="muted-text">Sesiones Abiertas / Compartir mi Sesión</span></div>
-      <div class="fs-item"><span><strong>🔊 / ✏️ / 🎙</strong></span><span class="muted-text">Audicionar raíz / Editar / Grabar muestras</span></div>
-      <div class="fs-item"><span><strong>🌿 / ↩ / 🗑</strong></span><span class="muted-text">Humanizar dinámica / Deshacer (Ctrl+Z) / Limpiar</span></div>
-      <div class="fs-item"><span><strong>⚡ / 📂 / 💾</strong></span><span class="muted-text">Redoble en vivo / Importar / Guardar Proyecto</span></div>
-      <div class="fs-item"><span><strong>A / B / C</strong></span><span class="muted-text">Escenas instantáneas de mezcla (Snapshots)</span></div>
-      <div class="fs-item"><span><strong>🏔 / 📼 / ✨</strong></span><span class="muted-text">Eco Espacial, Cinta Analógica y Shimmer +1 Oct</span></div>
+    <div id="guide-symbols-body" class="guide-searchable-section" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(245px, 1fr)); gap:0.45rem; font-size:0.8rem;">
+      <div class="fs-item guide-card-item"><span><strong>▶ / ⏸ / ⏹</strong></span><span class="muted-text">Play, Pausa y Stop maestro</span></div>
+      <div class="fs-item guide-card-item"><span><strong>⏺ / 📼</strong></span><span class="muted-text">Grabar MIDI / Grabar Mezcla En Vivo WAV</span></div>
+      <div class="fs-item guide-card-item"><span><strong>⚡ / 🔴</strong></span><span class="muted-text">Idea Rápida 1 toque / Grabar con conteo 5s</span></div>
+      <div class="fs-item guide-card-item"><span><strong>🔁 / ⏱</strong></span><span class="muted-text">Loop continuo / Metrónomo o Duración</span></div>
+      <div class="fs-item guide-card-item"><span><strong>M / S / FX</strong></span><span class="muted-text">Mute (Silenciar), Solo (Aislar) y FX Canal</span></div>
+      <div class="fs-item guide-card-item"><span><strong>🎯 / ⚖️</strong></span><span class="muted-text">Auto-Tune Pro / Auto-Balance de Mezcla</span></div>
+      <div class="fs-item guide-card-item"><span><strong>✂ / ↔ ms</strong></span><span class="muted-text">Recortar silencios / Ajustar latencia ms</span></div>
+      <div class="fs-item guide-card-item"><span><strong>🚩 / 🎶</strong></span><span class="muted-text">Marcar momento / Insertar Ornamento</span></div>
+      <div class="fs-item guide-card-item"><span><strong>☁️ / 📥</strong></span><span class="muted-text">Enviar toma Móvil→PC / Recibir en PC</span></div>
+      <div class="fs-item guide-card-item"><span><strong>🔒 / 🧬</strong></span><span class="muted-text">Instrumento Sellado / Crear Variante</span></div>
+      <div class="fs-item guide-card-item"><span><strong>🌍 / 🔗 / 📤</strong></span><span class="muted-text">Comunidad / Invitar Jam / Compartir</span></div>
+      <div class="fs-item guide-card-item"><span><strong>A / B / C</strong></span><span class="muted-text">Escenas de mezcla (Snapshots)</span></div>
+      <div class="fs-item guide-card-item"><span><strong>🌿 / ↩ / 🗑</strong></span><span class="muted-text">Humanizar / Deshacer (Ctrl+Z) / Limpiar</span></div>
+      <div class="fs-item guide-card-item"><span><strong>🏔 / 📼 / ✨</strong></span><span class="muted-text">Eco Espacial, Cinta y Shimmer / Master</span></div>
     </div>
 
     <div style="text-align:right; margin-top:1.2rem;">
