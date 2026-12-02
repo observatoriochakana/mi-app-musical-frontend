@@ -169,16 +169,17 @@
         </select>
         <button class="btn-secondary-warm btn-xs" onclick="cycleMusicalStyle(1)" title="Siguiente estilo">▶</button>
         <button id="btn-audition-studio-style" class="btn-xs btn-secondary-warm" onclick="toggleAuditionStudioStyle()" title="Escuchar estilo sin borrar tus pistas">🔊 Escuchar</button>
-        <select id="studio-style-duration" class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.76rem;" title="Duración de la base generada">
+        <select id="studio-style-duration" class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.76rem;" title="Duración de la base generada" onchange="handleCustomDurationSelect(this)">
           <option value="30" selected>⏱ 30 seg</option>
           <option value="60">⏱ 1 min</option>
           <option value="120">⏱ 2 min</option>
           <option value="180">⏱ 3 min</option>
           <option value="300">⏱ 5 min</option>
-          <option value="300">⏱ 10 min</option>
-          <option value="300">⏱ 15 min</option>
+          <option value="600">⏱ 10 min</option>
+          <option value="900">⏱ 15 min</option>
+          <option value="custom">✏️ Ingresar minutos...</option>
           <option value="-1">⏱ Igual a pista más larga</option>
-      </select>
+        </select>
 
         <button class="btn-xs btn-primary-warm" onclick="insertSelectedStyleToProject(false)" title="Agregar pistas de este estilo al proyecto actual">+ Sumar al Proyecto</button>
         <button class="btn-xs btn-secondary-warm" onclick="insertSelectedStyleToProject(true)" title="Reemplazar proyecto con este estilo">Cargar Solo Este</button>

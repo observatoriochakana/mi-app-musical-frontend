@@ -1552,20 +1552,24 @@ function renderPianoRoll() {
 
           <label>Frec. Fina (cents):
             <input type="number" min="-100" max="100" step="5" value="${detuneCents}" style="width:58px; padding:0.2rem;" onchange="updateTrackTransform(${track.id}, 'detuneCents', this.value)" title="Afinación fina en cents (-100 a +100)" />
-                      ${track.droneSourceConfig ? `
+          </label>          
+            ${track.droneSourceConfig ? `
           <label style="color:var(--amber-primary); font-weight:700;">⏱ Duración Bordón (${track.droneDurationSec || 30}s):
-            <select class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.75rem;" onchange="resizeDroneTrackDuration(${track.id}, this.value)">
-              <option value="15" ${track.droneDurationSec === 15 ? "selected" : ""}>15 seg</option>
-              <option value="30" ${track.droneDurationSec === 30 ? "selected" : ""}>30 seg</option>
-              <option value="60" ${track.droneDurationSec === 60 ? "selected" : ""}>1 min (60s)</option>
-              <option value="120" ${track.droneDurationSec === 120 ? "selected" : ""}>2 min (120s)</option>
-              <option value="180" ${track.droneDurationSec === 180 ? "selected" : ""}>3 min (180s)</option>
-              <option value="300" ${track.droneDurationSec === 300 ? "selected" : ""}>5 min (300s)</option>
-              <option value="-1">Igualar a pista más larga</option>
-            </select>
+         <select class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.75rem;" onchange="handleTrackDroneDurationSelect(${track.id}, this)">
+           <option value="15" ${track.droneDurationSec === 15 ? "selected" : ""}>15 seg</option>
+           <option value="30" ${track.droneDurationSec === 30 ? "selected" : ""}>30 seg</option>
+           <option value="60" ${track.droneDurationSec === 60 ? "selected" : ""}>1 min (60s)</option>
+           <option value="120" ${track.droneDurationSec === 120 ? "selected" : ""}>2 min (120s)</option>
+           <option value="180" ${track.droneDurationSec === 180 ? "selected" : ""}>3 min (180s)</option>
+           <option value="300" ${track.droneDurationSec === 300 ? "selected" : ""}>5 min (300s)</option>
+           <option value="600" ${track.droneDurationSec === 600 ? "selected" : ""}>10 min (600s)</option>
+           <option value="900" ${track.droneDurationSec === 900 ? "selected" : ""}>15 min (900s)</option>
+           ${![15, 30, 60, 120, 180, 300, 600, 900].includes(track.droneDurationSec) ? `<option value="${track.droneDurationSec}" selected>✏️ ${Math.round(track.droneDurationSec / 60)} min (${track.droneDurationSec}s)</option>` : ""}
+           <option value="custom">✏️ Ingresar minutos...</option>
+           <option value="-1">Igualar a pista más larga</option>
+         </select>
           </label>` : ""}
-
-            </label>
+          
         </div>
 
         <div class="tape-activity-bar">
@@ -5715,13 +5719,18 @@ function renderDroneVoicesConsole() {
           </div>
           <div style="display:flex; gap:0.35rem; align-items:center; flex-wrap:wrap;">
             <label class="small-label">Duración Pista:
-              <select class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.75rem;" onchange="updateDroneVoiceParam(${d.id}, 'targetDurationSec', this.value)">
+              <select class="warm-select" style="padding:0.2rem 0.4rem; font-size:0.75rem;" onchange="handleDroneCardDurationChange(${d.id}, this)">
                 <option value="15" ${d.targetDurationSec === 15 ? "selected" : ""}>15 seg</option>
                 <option value="30" ${d.targetDurationSec === 30 ? "selected" : ""}>30 seg</option>
                 <option value="60" ${d.targetDurationSec === 60 ? "selected" : ""}>1 min (60s)</option>
                 <option value="120" ${d.targetDurationSec === 120 ? "selected" : ""}>2 min (120s)</option>
                 <option value="180" ${d.targetDurationSec === 180 ? "selected" : ""}>3 min (180s)</option>
                 <option value="300" ${d.targetDurationSec === 300 ? "selected" : ""}>5 min (300s)</option>
+                <option value="600" ${d.targetDurationSec === 600 ? "selected" : ""}>10 min (600s)</option>
+                <option value="900" ${d.targetDurationSec === 900 ? "selected" : ""}>15 min (900s)</option>
+                ${![15, 30, 60, 120, 180, 300, 600, 900, -1].includes(d.targetDurationSec) ? `<option value="${d.targetDurationSec}" selected>✏️ ${Math.round(d.targetDurationSec / 60)} min (${d.targetDurationSec}s)</option>` : ""}
+                <option value="custom">✏️ Ingresar minutos...</option>
+
                 <option value="-1" ${d.targetDurationSec === -1 ? "selected" : ""}>Igual a pista más larga</option>
               </select>
             </label>
@@ -7011,4 +7020,56 @@ function autoBalanceStudioMix() {
   renderImportedAudioList();
   renderPianoRoll();
   showToast(`⚖️ Auto-Balance aplicado a ${adjustedCount} pista(s): Voces al frente, Bordones cálidos y Apertura Estéreo`);
+}
+
+function promptCustomMinutesToSeconds(defaultMins = 7) {
+  const input = prompt("Ingresa la duración deseada en MINUTOS (ej: 4, 7, 12, 20):", String(defaultMins));
+  if (!input) return null;
+  const mins = Number(input.replace(",", "."));
+  if (!isFinite(mins) || mins <= 0) {
+    showToast("⚠ Ingresa un número válido de minutos mayor a 0.");
+    return null;
+  }
+  return Math.min(3600, Math.round(mins * 60)); // Máximo 60 minutos por seguridad
+}
+
+function handleCustomDurationSelect(selectEl) {
+  if (selectEl.value !== "custom") return;
+  const sec = promptCustomMinutesToSeconds(7);
+  if (!sec) {
+    selectEl.value = "30";
+    return;
+  }
+  const opt = document.createElement("option");
+  opt.value = String(sec);
+  opt.textContent = `✏️ ${(sec / 60).toFixed(1).replace(/\.0$/, "")} min (${sec}s)`;
+  opt.selected = true;
+  selectEl.insertBefore(opt, selectEl.querySelector('option[value="custom"]'));
+}
+
+function handleDroneCardDurationChange(droneId, selectEl) {
+  if (selectEl.value === "custom") {
+    const sec = promptCustomMinutesToSeconds(7);
+    if (!sec) {
+      renderDroneVoicesConsole();
+      return;
+    }
+    updateDroneVoiceParam(droneId, "targetDurationSec", sec);
+    renderDroneVoicesConsole();
+  } else {
+    updateDroneVoiceParam(droneId, "targetDurationSec", selectEl.value);
+  }
+}
+
+function handleTrackDroneDurationSelect(trackId, selectEl) {
+  if (selectEl.value === "custom") {
+    const sec = promptCustomMinutesToSeconds(7);
+    if (!sec) {
+      renderPianoRoll();
+      return;
+    }
+    resizeDroneTrackDuration(trackId, sec);
+  } else {
+    resizeDroneTrackDuration(trackId, selectEl.value);
+  }
 }
