@@ -1563,7 +1563,7 @@ function renderPianoRoll() {
         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
           <div style="display:flex; align-items:center; gap:0.5rem;">
             <strong style="color:var(--amber-primary);">${idx + 1}. ${track.name}</strong>
-            <span class="inst-badge">${noteCount > 0 ? `${noteCount} eventos` : "Pista en vivo"}</span>
+            <span class="inst-badge">${noteCount > 0 ? `${noteCount} eventos` : "Pista Live"}</span>
           </div>
           <div style="display:flex; gap:0.35rem;">
             <button class="btn-xs btn-secondary-warm" onclick="auditionInstrument(${track.instrumentId})" title="Escuchar instrumento">🔊</button>
