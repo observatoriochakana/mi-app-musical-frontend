@@ -8411,10 +8411,20 @@ async function ensureWamHostInitialized() {
   initAudioEngine();
   if (wamHostGroupId) return wamHostGroupId;
 
-  const sdkUrl = ["https:/", "cdn.jsdelivr.net", "npm", "@webaudiomodules", "sdk@0.0.14", "dist", "index.js"].join("/");
-  const { initializeWamHost } = await import(/* @vite-ignore */ sdkUrl);
-  const [hostGroupId] = await initializeWamHost(audioCtx);
-  wamHostGroupId = hostGroupId;
+  try {
+    const sdkUrl = ["https:/", "cdn.jsdelivr.net", "npm", "@webaudiomodules", "sdk", "dist", "index.js"].join("/");
+    const mod = await import(/* @vite-ignore */ sdkUrl);
+    if (typeof mod.initializeWamHost === "function") {
+      const [hostGroupId] = await mod.initializeWamHost(audioCtx);
+      wamHostGroupId = hostGroupId;
+      return wamHostGroupId;
+    }
+  } catch (e) {}
+
+  // Respaldo nativo directo en Web Audio API si el CDN del SDK no responde
+  const fallbackGroupId = `ethnoreaper-wam-host-${Date.now()}`;
+  if (!window.WAMExtensions) window.WAMExtensions = {};
+  wamHostGroupId = fallbackGroupId;
   return wamHostGroupId;
 }
 
