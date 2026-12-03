@@ -8289,9 +8289,9 @@ async function loadCommunityWamDirectory() {
     });
   } catch (e) {}
 
-  // 2. Sincronizar los 55+ plugins oficiales de webaudiomodules.com/community/plugins.json
+  // 2. Sincronizar plugins de audio directo de ://webaudiomodules.com
   try {
-    const baseRepo = ["https:/", "www.webaudiomodules.com", "community", "plugins"].join("/");
+    const baseRepo = ["https:/", "://webaudiomodules.com", "community", "plugins"].join("/");
     const res = await fetch(`${baseRepo}.json`);
     if (res.ok) {
       const remotePlugins = await res.json();
@@ -8299,7 +8299,8 @@ async function loadCommunityWamDirectory() {
         remotePlugins.forEach(rp => {
           if (!rp.path || !rp.name) return;
           const cats = Array.isArray(rp.category) ? rp.category : [];
-          if (cats.includes("Video")) return; // Omitir shaders de video, mantener audio/MIDI
+          // Excluir utilidades MIDI, moduladores y video que no procesan audio directo
+          if (cats.includes("Video") || cats.includes("MIDI") || cats.includes("Modulation")) return;
 
           const fullUrl = `${baseRepo}/${rp.path}`;
           if (!merged.some(m => m.url === fullUrl)) {
@@ -8317,6 +8318,9 @@ async function loadCommunityWamDirectory() {
       }
     }
   } catch (err) {}
+
+  // 3. Ordenar todo el catálogo alfabéticamente (A - Z)
+  merged.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
 
   communityWamCatalog = merged;
   renderCommunityWamDirectory();
