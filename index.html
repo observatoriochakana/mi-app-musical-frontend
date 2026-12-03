@@ -529,6 +529,14 @@
           <input type="range" id="fx-shimmer-mix" min="0" max="85" step="5" value="0" oninput="updateMasterFX()" />
         </div>
 
+              <div class="fx-module desktop-only-btn" style="border-color: var(--amber-primary);">
+        <div class="fx-header">
+          <span>🔌 Plugins Web (WAM 2.0)</span>
+          <span id="wam-active-count" class="mono-badge" style="font-size:0.7rem;">0 activos</span>
+        </div>
+        <button class="btn-secondary-warm btn-xs full-width" onclick="openWamHostModal()">🎛 Abrir Host Plugins WAM</button>
+      </div>
+
         <!-- MÓDULO 6: MASTER BUS OUTPUT -->
         <div class="fx-module master-bus-box">
           <div class="fx-header">
@@ -1186,6 +1194,43 @@
     </div>
     <p id="mic-countdown-sub" style="font-size:1rem; font-weight:700; color:var(--text-main); margin-bottom:0.8rem;">Iniciando en 5 segundos...</p>
     <button class="btn-secondary-warm btn-sm" onclick="cancelMicCountdown()">✕ Cancelar</button>
+  </div>
+</div>
+
+<!-- MODAL HOST DE PLUGINS WEB (WAM 2.0 / WEBASSEMBLY) -->
+<div id="wam-host-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeWamHostModal()">
+  <div class="modal-box" style="max-width: 760px; max-height: 88vh; overflow-y: auto; border: 2px solid var(--amber-primary);">
+    <div class="modal-header" style="border-bottom: 1px solid var(--border-warm); padding-bottom: 0.6rem;">
+      <div>
+        <span class="hero-pill">WEB AUDIO MODULES 2.0 • ESTILO VST3 EN NAVEGADOR</span>
+        <h3 style="color:var(--amber-primary); margin-top:0.25rem;">🔌 Host de Plugins Web (WAM)</h3>
+      </div>
+      <button class="btn-icon" onclick="closeWamHostModal()">✕</button>
+    </div>
+
+    <p class="muted-text" style="font-size:0.8rem; margin-bottom:0.75rem;">
+      Carga efectos de terceros compatibles con el estándar abierto <strong>WAM 2.0 (WebAssembly)</strong> mediante su URL de módulo (<code>index.js</code>) para procesar el Master Bus en tiempo real.
+    </p>
+
+    <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
+      <input type="text" id="wam-plugin-url-input" class="warm-input" style="flex:1; min-width:240px;"
+        placeholder="Pega la URL de un plugin WAM 2.0 (ej: https://.../index.js)" />
+      <button class="btn-primary-warm btn-sm" onclick="loadExternalWamPluginFromInput()">⚡ Cargar Plugin WAM</button>
+    </div>
+
+    <div style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center; margin-bottom:0.85rem;">
+      <span class="small-label">Plugins WAM de ejemplo (Repositorios públicos WAM2):</span>
+      <button class="btn-xs btn-secondary-warm" onclick="setWamSampleUrl('https://unice.fr')">⏱ PingPong Delay WAM</button>
+      <button class="btn-xs btn-secondary-warm" onclick="setWamSampleUrl('https://unice.fr')">🔥 QuadraFuzz WAM</button>
+      <button class="btn-xs btn-secondary-warm" onclick="setWamSampleUrl('https://unice.fr')">🌀 StonePhaser WAM</button>
+    </div>
+
+    <div id="wam-status-msg" class="feedback-msg" style="margin-bottom:0.65rem;"></div>
+
+    <!-- CONTENEDOR DE PLUGINS CARGADOS Y SUS INTERFACES GRÁFICAS -->
+    <div id="wam-loaded-plugins-list" style="display:flex; flex-direction:column; gap:0.8rem;">
+      <p class="muted-text">Aún no hay plugins WAM cargados en esta sesión.</p>
+    </div>
   </div>
 </div>
 

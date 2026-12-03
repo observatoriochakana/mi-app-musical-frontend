@@ -8260,3 +8260,165 @@ window.addEventListener("load", () => {
   enforceTopAndCollapsedAccordions();
   setTimeout(() => window.scrollTo(0, 0), 80);
 });
+
+// ==========================================================================
+// HOST DE PLUGINS WEB (WAM 2.0 / WEBASSEMBLY) PARA COMPUTADOR
+// ==========================================================================
+let wamHostGroupId = null;
+let loadedWamPlugins = []; // { id, name, url, instance, audioNode, bypassed, guiEl }
+
+function openWamHostModal() {
+  if (isMobileLiteMode()) {
+    return showToast("💻 Los Plugins Web (WAM) están disponibles en la versión para computador.");
+  }
+  document.getElementById("wam-host-modal")?.classList.remove("hidden");
+}
+
+function closeWamHostModal() {
+  document.getElementById("wam-host-modal")?.classList.add("hidden");
+}
+
+function setWamSampleUrl(url) {
+  const input = document.getElementById("wam-plugin-url-input");
+  if (input) input.value = url;
+}
+
+async function ensureWamHostInitialized() {
+  initAudioEngine();
+  if (wamHostGroupId) return wamHostGroupId;
+
+  const sdkUrl = ["https:/", "cdn.jsdelivr.net", "npm", "@webaudiomodules", "sdk@0.0.14", "dist", "index.js"].join("/");
+  const { initializeWamHost } = await import(/* @vite-ignore */ sdkUrl);
+  const [hostGroupId] = await initializeWamHost(audioCtx);
+  wamHostGroupId = hostGroupId;
+  return wamHostGroupId;
+}
+
+function rebuildMasterWamInsertChain() {
+  if (!audioCtx || !masterTapeShaper || !masterLimiter || isMobileLiteMode()) return;
+
+  try { masterTapeShaper.disconnect(masterLimiter); } catch (e) {}
+  loadedWamPlugins.forEach(p => {
+    try { p.audioNode.disconnect(); } catch (e) {}
+  });
+
+  const activeNodes = loadedWamPlugins.filter(p => !p.bypassed).map(p => p.audioNode);
+
+  if (activeNodes.length === 0) {
+    masterTapeShaper.connect(masterLimiter);
+  } else {
+    let prevNode = masterTapeShaper;
+    activeNodes.forEach(node => {
+      prevNode.connect(node);
+      prevNode = node;
+    });
+    prevNode.connect(masterLimiter);
+  }
+
+  const badge = document.getElementById("wam-active-count");
+  if (badge) badge.textContent = `${activeNodes.length} activo${activeNodes.length === 1 ? "" : "s"}`;
+}
+
+async function loadExternalWamPluginFromInput() {
+  const url = (document.getElementById("wam-plugin-url-input")?.value || "").trim();
+  const statusEl = document.getElementById("wam-status-msg");
+  if (!url) return showToast("⚠ Ingresa o selecciona la URL de un plugin WAM 2.0");
+
+  try {
+    if (statusEl) statusEl.textContent = "⏳ Inicializando Host WAM 2.0 y descargando módulo WebAssembly...";
+    const hostGroupId = await ensureWamHostInitialized();
+
+    const mod = await import(/* @vite-ignore */ url);
+    const WAMClass = mod.default || Object.values(mod)[0];
+    if (!WAMClass || typeof WAMClass.createInstance !== "function") {
+      throw new Error("El archivo no exporta un módulo WAM 2.0 válido.");
+    }
+
+    const instance = await WAMClass.createInstance(hostGroupId, audioCtx);
+    const audioNode = instance.audioNode;
+    const pluginName = instance.descriptor?.name || url.split("/").slice(-3, -2)[0] || "Plugin WAM";
+
+    let guiEl = null;
+    if (typeof instance.createGui === "function") {
+      try {
+        guiEl = await instance.createGui();
+      } catch (guiErr) {}
+    }
+
+    const pluginEntry = {
+      id: Date.now(),
+      name: pluginName,
+      url,
+      instance,
+      audioNode,
+      bypassed: false,
+      guiEl
+    };
+
+    loadedWamPlugins.push(pluginEntry);
+    rebuildMasterWamInsertChain();
+    renderLoadedWamPluginsList();
+
+    if (statusEl) statusEl.textContent = `✅ Plugin "${pluginName}" insertado en el Bus Master.`;
+    showToast(`🔌 Plugin WAM "${pluginName}" cargado en tiempo real`);
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `⚠ No se pudo cargar el plugin WAM (verifica CORS o URL): ${err.message}`;
+  }
+}
+
+function toggleWamPluginBypass(id) {
+  const p = loadedWamPlugins.find(item => item.id === id);
+  if (!p) return;
+  p.bypassed = !p.bypassed;
+  rebuildMasterWamInsertChain();
+  renderLoadedWamPluginsList();
+  showToast(`🔌 ${p.name}: ${p.bypassed ? "Bypass (Apagado)" : "Activo"}`);
+}
+
+function removeWamPlugin(id) {
+  const p = loadedWamPlugins.find(item => item.id === id);
+  if (p) {
+    try { p.audioNode.disconnect(); } catch (e) {}
+    if (p.instance && typeof p.instance.destroy === "function") {
+      try { p.instance.destroy(); } catch (e) {}
+    }
+  }
+  loadedWamPlugins = loadedWamPlugins.filter(item => item.id !== id);
+  rebuildMasterWamInsertChain();
+  renderLoadedWamPluginsList();
+  showToast("🗑 Plugin WAM eliminado");
+}
+
+function renderLoadedWamPluginsList() {
+  const container = document.getElementById("wam-loaded-plugins-list");
+  if (!container) return;
+
+  if (loadedWamPlugins.length === 0) {
+    container.innerHTML = `<p class="muted-text">Aún no hay plugins WAM cargados en esta sesión.</p>`;
+    return;
+  }
+
+  container.innerHTML = "";
+  loadedWamPlugins.forEach(p => {
+    const card = document.createElement("div");
+    card.className = "tape-lane-card active-lane";
+    card.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
+        <strong style="color:var(--amber-primary);">🔌 ${p.name}</strong>
+        <div style="display:flex; gap:0.35rem;">
+          <button class="btn-xs ${p.bypassed ? "btn-secondary-warm" : "btn-primary-warm"}" onclick="toggleWamPluginBypass(${p.id})">
+            ${p.bypassed ? "⏸ Bypass" : "⚡ Activo"}
+          </button>
+          <button class="btn-xs btn-danger" onclick="removeWamPlugin(${p.id})">✕ Quitar</button>
+        </div>
+      </div>
+    `;
+    if (p.guiEl) {
+      const guiWrap = document.createElement("div");
+      guiWrap.style.cssText = "margin-top:0.5rem; overflow-x:auto; background:#0d0b0a; padding:0.5rem; border-radius:6px; border:1px solid var(--border-warm);";
+      guiWrap.appendChild(p.guiEl);
+      card.appendChild(guiWrap);
+    }
+    container.appendChild(card);
+  });
+}
