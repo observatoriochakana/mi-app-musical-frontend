@@ -539,7 +539,7 @@ box-shadow: 0 6px 18px rgba(0,0,0,0.5); font-size: 0.85rem;
 
   /* Ocultar Modo Escenario y Atajos de Teclado PC en teléfono */
   #btn-stage-mode,
-  button[onclick*="createCollaborativeInviteLink"]
+  button[onclick*="createCollaborativeInviteLink"],
   button[onclick*="toggleShortcutsModal"] {
     display: none !important;
   }
@@ -900,7 +900,6 @@ body.stage-performance-mode .daw-workspace {
   .desktop-only-btn {
     display: none !important;
   }
-}
 
   /* Evitar que cualquier ventana emergente se salga por el borde derecho */
   .modal-backdrop {
@@ -909,6 +908,7 @@ body.stage-performance-mode .daw-workspace {
   }
 
   .modal-box {
+
     width: 95vw !important;
     max-width: 95vw !important;
     max-height: 88vh !important;

@@ -11,7 +11,7 @@ const I18N = {
     nav_home: "Tiny Desk",
     nav_studio: "Estudio DAW",
     hero_tag: "SALA DE ENSAYO ÍNTIMA • LATENCIA CERO",
-    hero_title: 'Graba en Vivo. <span class="accent-warm">Fusión Orgánica.</span>',
+    hero_title: 'Rec Live. <span class="accent-warm">Fusión Orgánica.</span>',
     hero_subtitle: 'Estación de trabajo ultraliviana inspirada en la eficiencia de REAPER y la calidez de un concierto acústico Tiny Desk. Explora <span id="hero-inst-count">30</span> instrumentos étnicos, microtonalidad y producción multipista de audio en tu navegador.',
     hero_cta_studio: "Abrir Estudio DAW",
     hero_cta_shortcuts: "Atajos REAPER (?)",
@@ -2003,7 +2003,7 @@ async function toggleHumToMidi() {
     isHummingToMidi = true;
     humDetectedNotes = [];
     if (startBtn) {
-      startBtn.textContent = "🔴 Grabando Melodía...";
+      startBtn.textContent = "🔴 Rec Melodía...";
       startBtn.disabled = true;
     }
     if (stopBtn) stopBtn.disabled = false;
@@ -2019,7 +2019,7 @@ async function toggleHumToMidi() {
     }
 
     humStartTimeMs = performance.now();
-    showToast(`🎙 ¡Canta, tararea o silba tu melodía! Pulsa ⏹ Parar al terminar.`);
+    showToast(`🎙 ¡Canta, tararea o silba tu melodía! Pulsa ⏹ Stop al terminar.`);
 
     const stepMs = (60 / state.bpm / 4) * 1000;
     const timeBuf = new Float32Array(humAnalyser.fftSize);
@@ -2556,7 +2556,7 @@ async function startInstantQuickIdeaRec() {
   initAudioEngine();
   startMicPreviewMeter();
   document.getElementById("mic-live-meter-wrap")?.classList.remove("hidden");
-  showToast("⚡ Grabando idea al instante... Pulsa ⏹ Parar al terminar.");
+  showToast("⚡ Rec idea al instante... Pulsa ⏹ Stop al terminar.");
   await beginActualMicCapture();
 }
 
@@ -2647,11 +2647,11 @@ function renderMicClips() {
 
       ${Array.isArray(c.markers) && c.markers.length > 0 ? `<div style="width:100%; display:flex; gap:0.25rem; flex-wrap:wrap; margin-top:0.2rem;">${c.markers.map(mk => `<button class="btn-xs btn-secondary-warm" onclick="jumpMicClipToMarker(${c.id}, ${mk.sec})">🚩 ${mk.label}</button>`).join("")}</div>` : ""}
       <div style="display:flex; gap:0.25rem; flex-wrap:wrap; align-items:center;">
-        <button class="btn-xs btn-secondary-warm" onclick="toggleMicClipPlayPause(${c.id})" title="${isPlayingClip ? "Pausar" : "Reproducir"}">
+        <button class="btn-xs btn-secondary-warm" onclick="toggleMicClipPlayPause(${c.id})" title="${isPlayingClip ? "Pause" : "Reproducir"}">
           ${isPlayingClip ? "⏸" : "▶"}
         </button>
         <button class="btn-xs btn-secondary-warm" onclick="stopMicClipPlayback(${c.id})" title="Detener e ir al inicio">⏹</button>
-                <button class="btn-xs btn-secondary-warm" onclick="recordAdditionalTakeForClip(${c.id})" title="Grabar otra toma alternativa dentro de este mismo clip">+ Toma</button>
+                <button class="btn-xs btn-secondary-warm" onclick="recordAdditionalTakeForClip(${c.id})" title="Rec otra toma alternativa dentro de este mismo clip">+ Toma</button>
         <button class="btn-xs btn-secondary-warm" onclick="trimSilenceFromMicClip(${c.id})" title="Recortar silencios de inicio y fin">✂</button>
              <button class="btn-xs btn-secondary-warm" onclick="applyVocalAutoTuneToMicClip(${c.id})" title="Aplicar Auto-Tune modificable a esta grabación de voz">🎯</button>
         <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Subir a la lista de pistas con volumen">+ Pista</button>
@@ -3769,7 +3769,7 @@ if (countEl) countEl.textContent = state.catalog.instrumentos.length;
       </div>
       <div class="inst-actions" style="gap:0.35rem;">
         <button class="btn-secondary-warm btn-xs" onclick="auditionInstrument(${inst.id})" title="Escuchar nota raíz">🔊 Audicionar</button>
-        <button class="btn-secondary-warm btn-xs" onclick="openSamplerModal(${inst.id})" title="Editar contenido, grabar en vivo o subir notas reales">✏️ Editar / 🎙 Notas</button>
+        <button class="btn-secondary-warm btn-xs" onclick="openSamplerModal(${inst.id})" title="Editar contenido, Rec Live o subir notas reales">✏️ Editar / 🎙 Notas</button>
         <button class="btn-primary-warm btn-xs" onclick="sendInstrumentToStudio(${inst.id})" title="Crear pista en el estudio">+ Al Estudio</button>
       </div>
     </article>`;
@@ -3849,7 +3849,7 @@ function toggleAuditionStudioStyle() {
   initAudioEngine();
   const btn = document.getElementById("btn-audition-studio-style");
   if (btn) {
-    btn.textContent = "⏹ Parar Estilo";
+    btn.textContent = "⏹ Stop Estilo";
     btn.classList.add("active-play");
   }
 
@@ -4313,7 +4313,7 @@ function interpretStyleDescription() {
     document.getElementById("new-style-tracks").value = foundInsts.join(", ");
     syncStyleTrackRolesUI(detectedRoles);
   }
-  showToast("✨ Idea interpretada. ¡Pulsa Preview en Vivo para escuchar!");
+  showToast("✨ Idea interpretada. ¡Pulsa Preview Live para escuchar!");
 }
 
 function syncStyleTrackRolesUI(presetRoles = {}) {
@@ -4346,7 +4346,7 @@ function syncStyleTrackRolesUI(presetRoles = {}) {
 function stopStylePreview() {
   if (stylePreviewTimer) { clearInterval(stylePreviewTimer); stylePreviewTimer = null; }
   const btn = document.getElementById("btn-preview-new-style");
-  if (btn) btn.textContent = "🔊 Preview en Vivo (Todos los Bloques)";
+  if (btn) btn.textContent = "🔊 Preview Live (Todos los Bloques)";
 }
 
 function getBlockAtStep(stepIndex) {
@@ -4961,7 +4961,7 @@ async function toggleSamplerLiveRecording() {
     samplerRecorder.stop();
     cancelAnimationFrame(samplerTunerLoop);
     if (samplerStream) samplerStream.getTracks().forEach(t => t.stop());
-    btn.textContent = "🔴 Grabar Nota(s) en Vivo";
+    btn.textContent = "🔴 Rec Nota(s) Live";
     readout.textContent = "⏳ Separando notas y analizando afinación de cada una...";
     return;
   }
@@ -6594,16 +6594,16 @@ function renderVirtualDrummerUI() {
   box.innerHTML = `
     <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
       <div>
-        <h3 style="color:var(--amber-primary);">🥁 Acompañante Rítmico Universal en Vivo</h3>
+        <h3 style="color:var(--amber-primary);">🥁 Acompañante Rítmico Universal Live</h3>
         <span class="muted-text">Usa cualquier instrumento o graba/sube tu propia base rítmica a ${state.bpm} BPM</span>
       </div>
       <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
         <button id="btn-vdrum-toggle" class="${isPlayingBase ? "btn-danger" : "btn-primary-warm"}" onclick="toggleVirtualDrummer()">
-          ${isPlayingBase ? "⏹ Parar Base" : "▶ Iniciar Base"}
+          ${isPlayingBase ? "⏹ Stop Base" : "▶ Iniciar Base"}
         </button>
         <button class="btn-secondary-warm btn-sm" onclick="triggerVirtualDrummerFill()">⚡ Redoble / Variación</button>
         <button class="${isVDrumRecordingBase ? "btn-danger" : "btn-secondary-warm"} btn-sm" onclick="toggleRecordCustomBaseRhythm()">
-          ${isVDrumRecordingBase ? "⏹ Guardar Base Grabada" : "🔴 Grabar Base en Vivo"}
+          ${isVDrumRecordingBase ? "⏹ Guardar Base Grabada" : "🔴 Rec Base Live"}
         </button>
         <label class="btn-secondary-warm btn-sm" style="cursor:pointer;">
           📂 Subir Base Audio
@@ -6648,7 +6648,7 @@ async function toggleRecordCustomBaseRhythm() {
       isVDrumRecordingBase = false;
       const blob = new Blob(chunks, { type: "audio/webm" });
       const url = URL.createObjectURL(blob);
-      const baseName = prompt("Nombre para definir esta nueva base rítmica:", `Base en Vivo #${customAudioGrooves.length + 1}`) || `Base #${customAudioGrooves.length + 1}`;
+      const baseName = prompt("Nombre para definir esta nueva base rítmica:", `Base Live #${customAudioGrooves.length + 1}`) || `Base #${customAudioGrooves.length + 1}`;
       const newId = Date.now();
       customAudioGrooves.push({ id: newId, name: baseName.trim(), url });
       renderVirtualDrummerUI();
@@ -6660,7 +6660,7 @@ async function toggleRecordCustomBaseRhythm() {
     isVDrumRecordingBase = true;
     renderVirtualDrummerUI();
     vDrumCustomRec.start();
-    showToast("🔴 Grabando base rítmica... Pulsa '⏹ Guardar Base Grabada' al terminar.");
+    showToast("🔴 Rec base rítmica... Pulsa '⏹ Guardar Base Grabada' al terminar.");
   } catch (err) {
     isVDrumRecordingBase = false;
     showToast("⚠ No se pudo acceder al micrófono.");
@@ -6771,7 +6771,7 @@ function renderAcousticLooperUI() {
       </div>
       <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
         <button id="btn-looper-rec" class="${isLooperRecording ? "btn-danger" : "btn-primary-warm"}" onclick="toggleAcousticLooperRec()">
-          ${isLooperRecording ? "🔴 Grabando Loop..." : "⏺ Grabar Loop (2 Comp.)"}
+          ${isLooperRecording ? "🔴 Rec Loop..." : "⏺ Rec Loop (2 Comp.)"}
         </button>
         ${looperBlobUrl ? `
           <button class="btn-secondary-warm btn-sm" onclick="toggleAcousticLooperPlay()">⏯ Play / Pausa Loop</button>
@@ -6885,7 +6885,7 @@ function toggleMasterTapeRecording() {
     masterTapeRecorder.stop();
     isMasterTapeRecording = false;
     if (btn) {
-      btn.textContent = "📼 Grabar En Vivo";
+      btn.textContent = "📼 Rec Live";
       btn.classList.remove("active-rec");
     }
     return;
@@ -6908,16 +6908,16 @@ function toggleMasterTapeRecording() {
       const decoded = await audioCtx.decodeAudioData(arrBuf);
       const wavBlob = audioBufferToWav(decoded, 24);
       triggerBlobDownload(wavBlob, `EthnoReaper_EnVivo_${state.bpm}BPM_24bit.wav`);
-      showToast("✅ Grabación Master En Vivo (WAV 24-bit) descargada");
+      showToast("✅ Rec Master Live (WAV 24-bit) descargada");
     };
 
     masterTapeRecorder.start();
     isMasterTapeRecording = true;
     if (btn) {
-      btn.textContent = "⏹ Parar y Guardar WAV";
+      btn.textContent = "⏹ Stop & Rec WAV";
       btn.classList.add("active-rec");
     }
-    showToast("🔴 Grabando todo el estudio en vivo (Bordones, Bases, Teclado y Pistas)...");
+    showToast("🔴 Rec todo el estudio en vivo (Bordones, Bases, Teclado y Pistas)...");
   } catch (err) {
     isMasterTapeRecording = false;
     showToast("⚠ No se pudo iniciar la grabación Master en vivo.");
@@ -8172,7 +8172,7 @@ function toggleFxAutomationRecord() {
   const btn = document.getElementById("btn-fx-automation-rec");
   if (btn) {
     btn.classList.toggle("active-rec", isRecordingFxAutomation);
-    btn.textContent = isRecordingFxAutomation ? "🔴 Grabando FX..." : "✍️ Grabar FX";
+    btn.textContent = isRecordingFxAutomation ? "🔴 Rec FX..." : "✍️ Rec FX";
   }
   showToast(isRecordingFxAutomation
     ? "✍️ Automatización ARMADA: Dale Play y mueve las perillas del FX Rack"
@@ -8222,3 +8222,32 @@ function applyFxAutomationAtStep(step) {
   if (document.getElementById("master-volume")) document.getElementById("master-volume").value = snap.masterVol;
   updateMasterFX();
 }
+
+// ==========================================================================
+// INICIO LIMPIO: SIEMPRE ARRIBA (SCROLL TOP) + ACORDEONES CERRADOS AL ABRIR
+// ==========================================================================
+if ("scrollRestoration" in history) {
+  history.scrollRestoration = "manual";
+}
+
+function enforceTopAndCollapsedAccordions() {
+  window.scrollTo(0, 0);
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+
+  ["guide-recipes-body", "guide-symbols-body", "landing-recipes-body", "landing-symbols-body"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add("hidden");
+  });
+
+  ["guide-recipes-arrow", "guide-symbols-arrow", "landing-recipes-arrow", "landing-symbols-arrow"].forEach(id => {
+    const arrow = document.getElementById(id);
+    if (arrow) arrow.textContent = "▶";
+  });
+}
+
+window.addEventListener("DOMContentLoaded", enforceTopAndCollapsedAccordions);
+window.addEventListener("load", () => {
+  enforceTopAndCollapsedAccordions();
+  setTimeout(() => window.scrollTo(0, 0), 80);
+});

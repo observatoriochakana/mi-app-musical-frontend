@@ -274,28 +274,28 @@
           <div style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem; margin-top:0.4rem;">
             <label for="mic-max-minutes" class="small-label">Tiempo máx. estimado:</label>
             <select id="mic-max-minutes" class="warm-select" style="padding:0.2rem 0.45rem; font-size:0.78rem;" onchange="checkDeviceMemoryForRecording()">
-              <option value="1">1 minuto (~10 MB)</option>
-              <option value="3" selected>3 minutos (~30 MB)</option>
-              <option value="5">5 minutos (~50 MB)</option>
-              <option value="10">10 minutos (~100 MB)</option>
-              <option value="20">20 minutos (~200 MB)</option>
-              <option value="30">30 minutos (~300 MB)</option>
+              <option value="1">1 min (~10 MB)</option>
+              <option value="3" selected>3 min (~30 MB)</option>
+              <option value="5">5 mins (~50 MB)</option>
+              <option value="10">10 min (~100 MB)</option>
+              <option value="20">20 min (~200 MB)</option>
+              <option value="30">30 min (~300 MB)</option>
               <option value="0">Sin límite (según memoria)</option>
             </select>
           </div>
           <div id="mic-memory-info" class="small-label" style="color:var(--sage-green); margin-top:0.2rem;">💾 Memoria verificada y lista</div>
 
           <div class="mic-btn-row" style="flex-wrap:wrap;">
-            <button id="btn-mic-quick" class="btn-primary-warm btn-xs" onclick="startInstantQuickIdeaRec()" title="Graba de inmediato en 0.1s sin conteo">⚡ Idea Rápida</button>
-            <button id="btn-mic-rec" class="btn-danger btn-xs" onclick="startMicRecording()">🔴 Grabar Voz/Inst</button>
-            <button id="btn-mic-stop" class="btn-secondary-warm btn-xs" onclick="stopMicRecording()" disabled>⏹ Parar</button>
+            <button id="btn-mic-quick" class="btn-primary-warm btn-xs" onclick="startInstantQuickIdeaRec()" title="Rec instantáneo en 0.1s sin conteo">⚡ Quick Rec</button>
+            <button id="btn-mic-rec" class="btn-danger btn-xs" onclick="startMicRecording()">⏺ Rec Voz/Inst</button>
+            <button id="btn-mic-stop" class="btn-secondary-warm btn-xs" onclick="stopMicRecording()" disabled>⏹ Stop</button>
             <button id="btn-mic-mark" class="btn-secondary-warm btn-xs" onclick="addLiveMicMarker()" disabled title="Marcar este instante mientras grabas">🚩 Marcar</button>
-            <button class="btn-secondary-warm btn-xs" onclick="fetchLatestMobileTakeFromCloud()" title="Descargar en tu PC la última toma grabada desde el teléfono">📥 Toma Móvil</button>
+            <button class="btn-secondary-warm btn-xs" onclick="fetchLatestMobileTakeFromCloud()" title="Descargar en tu PC la última toma grabada desde el teléfono">📥 Enviar a PC</button>
 
           </div>
 
           <div id="mic-warning-banner" class="hidden" style="padding:0.45rem 0.6rem; border-radius:6px; font-weight:700; font-size:0.8rem; text-align:center; margin-bottom:0.4rem;"></div>
-          <div id="mic-status-bar" class="mic-status">Micrófono listo</div>
+          <div id="mic-status-bar" class="mic-status">Mic listo</div>
                     <div id="mic-live-meter-wrap" class="hidden" style="width:100%; height:8px; background:#0d0b0a; border-radius:99px; overflow:hidden; margin-top:0.35rem; border:1px solid var(--border-warm);">
             <div id="mic-live-meter-fill" style="width:0%; height:100%; background:linear-gradient(90deg, var(--sage-green) 0%, var(--amber-primary) 75%, var(--danger-red) 100%); transition:width 0.06s;"></div>
           </div>
@@ -344,13 +344,13 @@
           <input type="checkbox" id="hum-clean-vibrato" checked /> Limpiar vibrato
         </label>
         <button id="btn-hum-to-midi" class="btn-secondary-warm btn-xs" onclick="toggleHumToMidi()">🎤 Tararear → Pista</button>
-        <button id="btn-hum-stop" class="btn-danger btn-xs" onclick="stopHumToMidi()" disabled>⏹ Parar</button>
+        <button id="btn-hum-stop" class="btn-danger btn-xs" onclick="stopHumToMidi()" disabled>⏹ Stop</button>
 
         <div id="hum-review-bar" class="hidden" style="align-items:center; gap:0.4rem; background:var(--bg-card); padding:0.25rem 0.6rem; border-radius:6px; border:1px solid var(--amber-primary);">
           <span id="hum-review-label" class="mono-badge">🎶 Toma lista</span>
-          <button id="btn-hum-preview" class="btn-xs btn-secondary-warm" onclick="togglePreviewHumTake()">▶ Escuchar</button>
-          <button class="btn-xs btn-primary-warm" onclick="promoteHumTakeToNewTrack()">✅ Aceptar como Pista</button>
-          <button class="btn-xs btn-danger" onclick="discardHumTake()">🗑 Descartar</button>
+          <button id="btn-hum-preview" class="btn-xs btn-secondary-warm" onclick="togglePreviewHumTake()">▶ Play</button>
+          <button class="btn-xs btn-primary-warm" onclick="promoteHumTakeToNewTrack()">✅ Aceptar Pista</button>
+          <button class="btn-xs btn-danger" onclick="discardHumTake()">🗑 Eliminar</button>
         </div>
       </div>
     </div>
@@ -972,7 +972,7 @@
       <button class="btn-xs btn-primary-warm" onclick="saveCurrentStudioAsUserRecipe()">💾 Guardar Mezcla Actual como Mi Receta</button>
     </div>
 
-      <span id="guide-recipes-arrow">▼</span>
+      <span id="guide-recipes-arrow">▶</span>
     </div>
 
     <div id="guide-recipes-body" class="guide-searchable-section" style="display:grid; grid-template-columns:repeat(auto-fit, minmax(270px, 1fr)); gap:0.75rem; margin-bottom:0.8rem; max-height: 360px; overflow-y: auto; padding-right: 0.35rem; border: 1px solid var(--border-warm); border-radius: 8px; padding: 0.6rem; background: rgba(13, 11, 10, 0.45);">
@@ -1059,7 +1059,7 @@
         <button class="btn-xs btn-primary-warm desktop-only-btn mt-sm" onclick="applyManualRecipeToStudio('tinydesk_live')" style="align-self:flex-start;">🎛 Aplicar y Editar</button>
       </div>
 
-            <div class="tape-lane-card guide-card-item" style="border-left:4px solid #82c498; display:flex; flex-direction:column; justify-content:space-between;">
+      <div class="tape-lane-card guide-card-item" style="border-left:4px solid #82c498; display:flex; flex-direction:column; justify-content:space-between;">
         <div>
           <h4 style="color:#8ee0aa;">❄️ 11. Flujo REAPER: Congelar &amp; Grupos</h4>
           <p class="muted-text" style="font-size:0.8rem;">Agrupa tus tambores en <strong>📁 Grupo Percusión</strong> para controlarlos con un clic, y pulsa <strong>❄️ Congelar</strong> en los bordones pesados para liberar procesador sin perder calidad.</p>
@@ -1070,7 +1070,7 @@
       <div class="tape-lane-card guide-card-item" style="border-left:4px solid #82c498; display:flex; flex-direction:column; justify-content:space-between;">
         <div>
           <h4 style="color:#8ee0aa;">✍️ 12. Automatización de Efectos en Vivo</h4>
-          <p class="muted-text" style="font-size:0.8rem;">Pulsa <strong>✍️ Grabar FX</strong> en el panel derecho, dale a <strong>▶ Play</strong> y sube poco a poco el <strong>✨ Shimmer</strong> o el <strong>🏔 Eco Espacial</strong> en el final de una frase. El estudio memorizará y repetirá tu movimiento.</p>
+          <p class="muted-text" style="font-size:0.8rem;">Pulsa <strong>✍️ Rec FX</strong> en el panel derecho, dale a <strong>▶ Play</strong> y sube poco a poco el <strong>✨ Shimmer</strong> o el <strong>🏔 Eco Espacial</strong> en el final de una frase. El estudio memorizará y repetirá tu movimiento.</p>
         </div>
         <button class="btn-xs btn-secondary-warm desktop-only-btn mt-sm" onclick="closeFullUserGuideModal(); switchView('studio');" style="align-self:flex-start;">🎚 Ir al FX Rack</button>
       </div>
@@ -1080,17 +1080,17 @@
     <!-- ACORDEÓN 4: DICCIONARIO COMPLETO DE SÍMBOLOS E ÍCONOS -->
     <div onclick="toggleGuideAccordion('guide-symbols-body', 'guide-symbols-arrow')" style="color:var(--amber-primary); margin:0.6rem 0; cursor:pointer; user-select:none; display:flex; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.65rem 0.9rem; border-radius:8px; border:1px solid var(--border-warm); font-weight:700;">
       <span>🔣 Diccionario Completo de Símbolos e Íconos de la App</span>
-      <span id="guide-symbols-arrow">▼</span>
+      <span id="guide-symbols-arrow">▶</span>
     </div>
     <div id="guide-symbols-body" class="guide-searchable-section" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(245px, 1fr)); gap:0.45rem; font-size:0.8rem;">
       <div class="fs-item guide-card-item"><span><strong>▶ / ⏸ / ⏹</strong></span><span class="muted-text">Play, Pausa y Stop maestro</span></div>
-      <div class="fs-item guide-card-item"><span><strong>⏺ / 📼</strong></span><span class="muted-text">Grabar MIDI / Grabar Mezcla En Vivo WAV</span></div>
-      <div class="fs-item guide-card-item"><span><strong>⚡ / 🔴</strong></span><span class="muted-text">Idea Rápida 1 toque / Grabar con conteo 5s</span></div>
+      <div class="fs-item guide-card-item"><span><strong>⏺ / 📼</strong></span><span class="muted-text">Rec MIDI / Rec Mezcla En Vivo WAV</span></div>
+      <div class="fs-item guide-card-item"><span><strong>⚡ / 🔴</strong></span><span class="muted-text">Idea Rápida 1 toque / Rec con conteo 5s</span></div>
       <div class="fs-item guide-card-item"><span><strong>🔁 / ⏱</strong></span><span class="muted-text">Loop continuo / Metrónomo o Duración</span></div>
       <div class="fs-item guide-card-item"><span><strong>M / S / FX</strong></span><span class="muted-text">Mute (Silenciar), Solo (Aislar) y FX Canal</span></div>
       <div class="fs-item guide-card-item"><span><strong>❄️ / 🔥</strong></span><span class="muted-text">Congelar Pista (Ahorro CPU) / Descongelar</span></div>
       <div class="fs-item guide-card-item"><span><strong>📁 / ★</strong></span><span class="muted-text">Carpeta Bus de Grupo / Toma Activa (Comping)</span></div>
-      <div class="fs-item guide-card-item"><span><strong>✍️ / 📄 / 🎭</strong></span><span class="muted-text">Automatizar FX / Ficha Técnica / Modo Escenario</span></div>
+      <div class="fs-item guide-card-item"><span><strong>✍️ / 📄 / 🎭</strong></span><span class="muted-text">Auto FX / Ficha Técnica / Modo Escenario</span></div>
       <div class="fs-item guide-card-item"><span><strong>📏 / Ø</strong></span><span class="muted-text">Normalizar Pista / Invertir Fase (180°)</span></div>
       <div class="fs-item guide-card-item"><span><strong>🎯 / ⚖️</strong></span><span class="muted-text">Auto-Tune Pro / Auto-Balance de Mezcla</span></div>
       <div class="fs-item guide-card-item"><span><strong>✂ / ↔ ms</strong></span><span class="muted-text">Recortar silencios / Ajustar latencia ms</span></div>
