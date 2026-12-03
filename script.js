@@ -8262,25 +8262,100 @@ window.addEventListener("load", () => {
 });
 
 // ==========================================================================
-// HOST DE PLUGINS WEB (WAM 2.0 / WEBASSEMBLY) PARA COMPUTADOR
+// HOST Y BANCO COMUNITARIO EXCLUSIVO DE PLUGINS WEB WAM 2.0 (COMPUTADOR)
 // ==========================================================================
 let wamHostGroupId = null;
-let loadedWamPlugins = []; // { id, name, url, instance, audioNode, bypassed, guiEl }
+let loadedWamPlugins = [];
+
+const DEFAULT_COMMUNITY_WAM2_PLUGINS = [
+  { id: "w2_1", name: "PingPong Delay WAM 2.0", category: "Delay Estéreo", url: "https://unice.fr" },
+  { id: "w2_2", name: "QuadraFuzz WAM 2.0", category: "Saturación Multibanda", url: "https://unice.fr" },
+  { id: "w2_3", name: "StonePhaser WAM 2.0", category: "Modulación Phaser", url: "https://unice.fr" },
+  { id: "w2_4", name: "DistoMachine Amp WAM 2.0", category: "Amplificador", url: "https://unice.fr" },
+  { id: "w2_5", name: "Faust Graphic EQ WAM 2.0", category: "Ecualizador", url: "https://unice.fr" },
+  { id: "w2_6", name: "BigMuff Fuzz WAM 2.0", category: "Pedal Clásico", url: "https://unice.fr" }
+];
+
+let communityWamCatalog = [];
+
+function loadCommunityWamDirectory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem("ethnoreaper_community_wam2_only") || "[]");
+    const merged = [...DEFAULT_COMMUNITY_WAM2_PLUGINS];
+    saved.forEach(item => {
+      if (!merged.some(m => m.url === item.url)) merged.push(item);
+    });
+    communityWamCatalog = merged;
+  } catch (e) {
+    communityWamCatalog = [...DEFAULT_COMMUNITY_WAM2_PLUGINS];
+  }
+  renderCommunityWamDirectory();
+}
+
+function renderCommunityWamDirectory() {
+  const grid = document.getElementById("wam-community-directory");
+  if (!grid) return;
+
+  grid.innerHTML = communityWamCatalog.map(p => `
+    <div style="background:var(--bg-card); border:1px solid var(--border-warm); border-radius:6px; padding:0.45rem; display:flex; flex-direction:column; justify-content:space-between; gap:0.35rem;">
+      <div>
+        <strong style="font-size:0.78rem; color:var(--amber-primary); display:block;">🔌 ${p.name}</strong>
+        <span class="small-label" style="font-size:0.68rem;">${p.category || "Efecto WAM 2.0"}</span>
+      </div>
+      <button class="btn-xs btn-primary-warm full-width" onclick="launchCommunityWam2Item('${p.id}')">⚡ Insertar WAM 2.0</button>
+    </div>
+  `).join("");
+}
+
+async function addPluginToCommunityWamList() {
+  const name = (document.getElementById("wam-new-name")?.value || "").trim();
+  const url = (document.getElementById("wam-new-url")?.value || "").trim();
+
+  if (!name || !url) return showToast("⚠ Escribe el nombre y la URL del plugin WAM 2.0.");
+
+  const newEntry = {
+    id: "wam2_" + Date.now(),
+    name,
+    url,
+    category: "WAM 2.0 Comunitario"
+  };
+
+  communityWamCatalog.unshift(newEntry);
+  const customOnly = communityWamCatalog.filter(c => !DEFAULT_COMMUNITY_WAM2_PLUGINS.some(d => d.url === c.url));
+  localStorage.setItem("ethnoreaper_community_wam2_only", JSON.stringify(customOnly));
+
+  document.getElementById("wam-new-name").value = "";
+  document.getElementById("wam-new-url").value = "";
+  renderCommunityWamDirectory();
+
+  try {
+    await fetch(`${BACKEND_URL}/api/comunidad/sesiones`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        titulo: `🔌 Plugin WAM 2.0: ${name}`,
+        autor: "Comunidad WAM 2.0",
+        descripcion: `Módulo WAM 2.0: ${url}`,
+        bpm: state.bpm,
+        scale: state.scale,
+        tracks: []
+      })
+    });
+  } catch (e) {}
+
+  showToast(`✅ "${name}" guardado en el Banco Comunitario WAM 2.0`);
+}
 
 function openWamHostModal() {
   if (isMobileLiteMode()) {
-    return showToast("💻 Los Plugins Web (WAM) están disponibles en la versión para computador.");
+    return showToast("💻 Los Plugins Web (WAM 2.0) están disponibles en la versión para computador.");
   }
+  loadCommunityWamDirectory();
   document.getElementById("wam-host-modal")?.classList.remove("hidden");
 }
 
 function closeWamHostModal() {
   document.getElementById("wam-host-modal")?.classList.add("hidden");
-}
-
-function setWamSampleUrl(url) {
-  const input = document.getElementById("wam-plugin-url-input");
-  if (input) input.value = url;
 }
 
 async function ensureWamHostInitialized() {
@@ -8302,7 +8377,7 @@ function rebuildMasterWamInsertChain() {
     try { p.audioNode.disconnect(); } catch (e) {}
   });
 
-  const activeNodes = loadedWamPlugins.filter(p => !p.bypassed).map(p => p.audioNode);
+  const activeNodes = loadedWamPlugins.filter(p => !p.bypassed && p.audioNode).map(p => p.audioNode);
 
   if (activeNodes.length === 0) {
     masterTapeShaper.connect(masterLimiter);
@@ -8319,11 +8394,14 @@ function rebuildMasterWamInsertChain() {
   if (badge) badge.textContent = `${activeNodes.length} activo${activeNodes.length === 1 ? "" : "s"}`;
 }
 
-async function loadExternalWamPluginFromInput() {
-  const url = (document.getElementById("wam-plugin-url-input")?.value || "").trim();
-  const statusEl = document.getElementById("wam-status-msg");
-  if (!url) return showToast("⚠ Ingresa o selecciona la URL de un plugin WAM 2.0");
+async function launchCommunityWam2Item(itemId) {
+  const item = communityWamCatalog.find(c => String(c.id) === String(itemId));
+  if (!item) return;
+  await loadExternalWam2ByUrl(item.url, item.name);
+}
 
+async function loadExternalWam2ByUrl(url, customTitle = "") {
+  const statusEl = document.getElementById("wam-status-msg");
   try {
     if (statusEl) statusEl.textContent = "⏳ Inicializando Host WAM 2.0 y descargando módulo WebAssembly...";
     const hostGroupId = await ensureWamHostInitialized();
@@ -8336,16 +8414,14 @@ async function loadExternalWamPluginFromInput() {
 
     const instance = await WAMClass.createInstance(hostGroupId, audioCtx);
     const audioNode = instance.audioNode;
-    const pluginName = instance.descriptor?.name || url.split("/").slice(-3, -2)[0] || "Plugin WAM";
+    const pluginName = customTitle || instance.descriptor?.name || "Plugin WAM 2.0";
 
     let guiEl = null;
     if (typeof instance.createGui === "function") {
-      try {
-        guiEl = await instance.createGui();
-      } catch (guiErr) {}
+      try { guiEl = await instance.createGui(); } catch (guiErr) {}
     }
 
-    const pluginEntry = {
+    loadedWamPlugins.push({
       id: Date.now(),
       name: pluginName,
       url,
@@ -8353,16 +8429,15 @@ async function loadExternalWamPluginFromInput() {
       audioNode,
       bypassed: false,
       guiEl
-    };
+    });
 
-    loadedWamPlugins.push(pluginEntry);
     rebuildMasterWamInsertChain();
     renderLoadedWamPluginsList();
 
-    if (statusEl) statusEl.textContent = `✅ Plugin "${pluginName}" insertado en el Bus Master.`;
-    showToast(`🔌 Plugin WAM "${pluginName}" cargado en tiempo real`);
+    if (statusEl) statusEl.textContent = `✅ Plugin WAM 2.0 "${pluginName}" insertado en el Bus Master.`;
+    showToast(`🔌 Plugin WAM 2.0 "${pluginName}" cargado en tiempo real`);
   } catch (err) {
-    if (statusEl) statusEl.textContent = `⚠ No se pudo cargar el plugin WAM (verifica CORS o URL): ${err.message}`;
+    if (statusEl) statusEl.textContent = `⚠ No se pudo cargar el plugin WAM 2.0: ${err.message}`;
   }
 }
 
@@ -8386,7 +8461,7 @@ function removeWamPlugin(id) {
   loadedWamPlugins = loadedWamPlugins.filter(item => item.id !== id);
   rebuildMasterWamInsertChain();
   renderLoadedWamPluginsList();
-  showToast("🗑 Plugin WAM eliminado");
+  showToast("🗑 Plugin WAM 2.0 eliminado");
 }
 
 function renderLoadedWamPluginsList() {
@@ -8394,7 +8469,7 @@ function renderLoadedWamPluginsList() {
   if (!container) return;
 
   if (loadedWamPlugins.length === 0) {
-    container.innerHTML = `<p class="muted-text">Aún no hay plugins WAM cargados en esta sesión.</p>`;
+    container.innerHTML = `<p class="muted-text">Aún no hay plugins WAM 2.0 activos en esta sesión.</p>`;
     return;
   }
 

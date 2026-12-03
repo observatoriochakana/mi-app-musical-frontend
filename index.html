@@ -1208,24 +1208,32 @@
       <button class="btn-icon" onclick="closeWamHostModal()">✕</button>
     </div>
 
-    <p class="muted-text" style="font-size:0.8rem; margin-bottom:0.75rem;">
-      Carga efectos de terceros compatibles con el estándar abierto <strong>WAM 2.0 (WebAssembly)</strong> mediante su URL de módulo (<code>index.js</code>) para procesar el Master Bus en tiempo real.
+    <p class="muted-text" style="font-size:0.8rem; margin-bottom:0.65rem;">
+      Explora el <strong>Banco Comunitario de Plugins WAM 2.0</strong> (WebAudioModules WebAssembly) o comparte una nueva URL de módulo (<code>index.js</code>) para procesarlo en tiempo real en el Master Bus.
     </p>
 
-    <div style="display:flex; gap:0.5rem; flex-wrap:wrap; margin-bottom:0.65rem;">
-      <input type="text" id="wam-plugin-url-input" class="warm-input" style="flex:1; min-width:240px;"
-        placeholder="Pega la URL de un plugin WAM 2.0 (ej: https://.../index.js)" />
-      <button class="btn-primary-warm btn-sm" onclick="loadExternalWamPluginFromInput()">⚡ Cargar Plugin WAM</button>
+    <!-- FORMULARIO PARA AGREGAR UN PLUGIN WAM 2.0 AL LISTADO COMUNITARIO -->
+    <div style="background:var(--bg-deep); border:1px solid var(--border-warm); border-radius:8px; padding:0.65rem; margin-bottom:0.8rem;">
+      <div class="small-label" style="color:var(--amber-primary); font-weight:700; margin-bottom:0.4rem;">➕ Compartir Plugin WAM 2.0 en el Listado Comunitario:</div>
+      <div style="display:grid; grid-template-columns: 1fr 1.8fr auto; gap:0.4rem; align-items:center;">
+        <input type="text" id="wam-new-name" class="warm-input" style="padding:0.35rem 0.5rem; font-size:0.78rem;" placeholder="Nombre del Plugin WAM 2.0" />
+        <input type="text" id="wam-new-url" class="warm-input" style="padding:0.35rem 0.5rem; font-size:0.78rem;" placeholder="URL del módulo WAM 2.0 (https://.../index.js)" />
+        <button class="btn-primary-warm btn-xs" onclick="addPluginToCommunityWamList()">+ Guardar WAM 2.0</button>
+      </div>
     </div>
 
-    <div style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center; margin-bottom:0.85rem;">
-      <span class="small-label">Plugins WAM de ejemplo (Repositorios públicos WAM2):</span>
-      <button class="btn-xs btn-secondary-warm" onclick="setWamSampleUrl('https://unice.fr')">⏱ PingPong Delay WAM</button>
-      <button class="btn-xs btn-secondary-warm" onclick="setWamSampleUrl('https://unice.fr')">🔥 QuadraFuzz WAM</button>
-      <button class="btn-xs btn-secondary-warm" onclick="setWamSampleUrl('https://unice.fr')">🌀 StonePhaser WAM</button>
+    <!-- LISTADO COMUNITARIO DE PLUGINS WAM 2.0 -->
+    <div style="margin-bottom:0.85rem;">
+      <div class="small-label" style="color:var(--sage-green); font-weight:700; margin-bottom:0.35rem;">🌍 Banco Comunitario WAM 2.0 (Clic para Insertar en Master):</div>
+      <div id="wam-community-directory" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(215px, 1fr)); gap:0.45rem; max-height:190px; overflow-y:auto; padding:0.3rem; background:rgba(13,11,10,0.4); border-radius:6px; border:1px solid var(--border-warm);"></div>
     </div>
 
     <div id="wam-status-msg" class="feedback-msg" style="margin-bottom:0.65rem;"></div>
+
+    <!-- CONTENEDOR DE PLUGINS WAM 2.0 INSERTADOS -->
+    <div id="wam-loaded-plugins-list" style="display:flex; flex-direction:column; gap:0.8rem;">
+      <p class="muted-text">Aún no hay plugins WAM 2.0 activos en esta sesión.</p>
+    </div>
 
     <!-- CONTENEDOR DE PLUGINS CARGADOS Y SUS INTERFACES GRÁFICAS -->
     <div id="wam-loaded-plugins-list" style="display:flex; flex-direction:column; gap:0.8rem;">
