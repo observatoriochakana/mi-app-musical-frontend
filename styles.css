@@ -1025,3 +1025,97 @@ body.stage-performance-mode .daw-workspace {
     border: 1px solid #3b607d !important;
   }
 }
+
+/* ==========================================================================
+   CORRECCIÓN DEFINITIVA DE ANCHO Y DESBORDE EN TELÉFONO (PORTRAIT)
+   ========================================================================== */
+@media (max-width: 768px) {
+  html, body {
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  /* Hacer que la barra superior se acomode en filas sin salirse de la pantalla */
+  .top-navbar {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    padding: 0.5rem 0.6rem !important;
+    gap: 0.45rem !important;
+    width: 100% !important;
+  }
+
+  .brand-area {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .main-nav {
+    width: 100% !important;
+    justify-content: center !important;
+  }
+
+  .main-nav .nav-btn {
+    flex: 1 1 0 !important;
+    text-align: center !important;
+    padding: 0.45rem 0.5rem !important;
+    font-size: 0.88rem !important;
+  }
+
+  .nav-actions {
+    width: 100% !important;
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+    gap: 0.4rem !important;
+  }
+
+  /* Encuadrar la barra de transporte y botones al 100% del celular */
+  .transport-bar {
+    width: 100% !important;
+    padding: 0.6rem !important;
+    box-sizing: border-box !important;
+  }
+
+  .transport-bar > div {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0.45rem !important;
+    width: 100% !important;
+  }
+
+  .transport-bar .time-display-box {
+    grid-column: 1 / -1 !important;
+    width: 100% !important;
+  }
+
+  /* Ocultar controles exclusivos de PC */
+  .transport-params,
+  .scenes-strip,
+  .desktop-only-btn,
+  #btn-stage-mode,
+  button[onclick*="createCollaborativeInviteLink"],
+  button[onclick*="toggleShortcutsModal"] {
+    display: none !important;
+  }
+
+  /* Encuadrar grabadora acústica al ancho exacto de la pantalla */
+  .tracks-panel,
+  .mic-recorder-box {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-sizing: border-box !important;
+    overflow-x: hidden !important;
+  }
+
+  .mic-btn-row {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0.4rem !important;
+    width: 100% !important;
+  }
+
+  .mic-btn-row button {
+    width: 100% !important;
+    text-align: center !important;
+    justify-content: center !important;
+  }
+}
