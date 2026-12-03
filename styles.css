@@ -1119,3 +1119,29 @@ body.stage-performance-mode .daw-workspace {
     justify-content: center !important;
   }
 }
+
+/* ==========================================================================
+   FRANJA AZUL PIZARRA EN TRANSPORTE (PC Y TELÉFONO) + LIMPIEZA MÓVIL FINAL
+   ========================================================================== */
+.transport-bar {
+  background: linear-gradient(90deg, #13202b 0%, #1b2c3b 50%, #13202b 100%) !important;
+  border-top: 1px solid #35546e !important;
+  border-bottom: 3px solid #d97736 !important;
+  border-left: 6px solid #4a89b8 !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55) !important;
+}
+
+.transport-bar .time-display-box {
+  background: #0c151c !important;
+  border: 1px solid #3b607d !important;
+}
+
+@media (max-width: 768px) {
+  .transport-bar label.param-item,
+  .transport-bar label.checkbox-inline,
+  .transport-bar button[onclick*="createCollaborativeInviteLink"],
+  .transport-bar button[onclick*="toggleShortcutsModal"],
+  .tracks-panel > div:has(button[onclick*="saveOrRecallMixerScene"]) {
+    display: none !important;
+  }
+}
