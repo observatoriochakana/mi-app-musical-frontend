@@ -539,6 +539,7 @@ box-shadow: 0 6px 18px rgba(0,0,0,0.5); font-size: 0.85rem;
 
   /* Ocultar Modo Escenario y Atajos de Teclado PC en teléfono */
   #btn-stage-mode,
+  button[onclick*="createCollaborativeInviteLink"]
   button[onclick*="toggleShortcutsModal"] {
     display: none !important;
   }
