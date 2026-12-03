@@ -898,7 +898,12 @@
       </p>
       <div class="form-stack">
         <input type="email" id="login-email-input" class="warm-input" placeholder="Tu correo electrónico" oninput="toggleAdminPassField(this.value)" />
-        <input type="password" id="login-pass-input" class="warm-input hidden" placeholder="Clave de Administrador" />
+      <div id="login-pass-wrapper" class="hidden" style="position:relative; width:100%;">
+        <input type="password" id="login-pass-input" class="warm-input full-width" style="padding-right:2.5rem;" placeholder="Contraseña de administrador" />
+        <button type="button" id="btn-toggle-admin-pass" onclick="toggleAdminPasswordVisibility()"
+          style="position:absolute; right:8px; top:50%; transform:translateY(-50%); background:transparent; border:none; color:var(--amber-primary); cursor:pointer; font-size:1.05rem; padding:0.2rem;"
+          title="Mostrar u ocultar contraseña">👁</button>
+      </div>
         <button id="btn-login-submit" class="btn-primary-warm full-width" onclick="submitAuthLogin()">Ingresar al Estudio</button>
         <div id="login-feedback-msg" class="feedback-msg"></div>
       </div>
@@ -1140,13 +1145,14 @@
           <input type="checkbox" id="mic-modal-normalize" checked /> Normalizar volumen al terminar (anti-saturación)
         </label>
               <div style="background:#0d0b0a; padding:0.55rem 0.7rem; border-radius:8px; border:1px solid var(--border-warm);">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.3rem;">
-          <span class="small-label" style="color:var(--amber-primary); font-weight:700;">🎚 Nivel de Micrófono en Vivo:</span>
-          <span id="mic-setup-db-label" class="mono-badge" style="font-size:0.72rem;">Probando...</span>
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <span class="small-label" style="color:var(--amber-primary); font-weight:700;">🎙 Nivel de Micrófono en Vivo</span>
         </div>
-        <div style="width:100%; height:12px; background:#1d1916; border-radius:99px; overflow:hidden; border:1px solid var(--border-warm);">
-          <div id="mic-setup-meter-fill" style="width:0%; height:100%; background:linear-gradient(90deg, var(--sage-green) 0%, var(--amber-primary) 75%, var(--danger-red) 100%); transition:width 0.06s;"></div>
+        <div id="mic-setup-db-label" class="mono-badge" style="font-size:0.75rem; min-height:1.3em; margin:0.2rem 0; color:#ff9d3b; opacity:0; transition:opacity 0.12s;">🟠 ¡Muy alto! Aléjate un poco</div>
+        <div style="width:100%; height:12px; background:#1d1916; border-radius:99px; overflow:hidden;">
+          <div id="mic-setup-meter-fill" style="width:0%; height:100%; background:linear-gradient(90deg, var(--sage-green), var(--amber-primary), var(--danger-red)); transition:width 0.06s;"></div>
         </div>
+
       </div>
 
         <div style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem; margin-top:0.5rem;">

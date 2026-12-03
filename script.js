@@ -2167,8 +2167,17 @@ async function startMicPreviewMeter() {
       if (fillSetup) fillSetup.style.width = `${pct}%`;
       if (fillLive) fillLive.style.width = `${pct}%`;
       if (labelSetup) {
-        labelSetup.textContent = pct > 85 ? "🔴 ¡Muy alto! Aléjate un poco" : pct > 12 ? "🟢 Nivel óptimo" : "⚪ Escuchando...";
+        if (pct > 85) {
+          labelSetup.textContent = "🟠 ¡Muy alto! Aléjate un poco";
+          labelSetup.style.color = "#ff9d3b";
+          labelSetup.style.fontWeight = "700";
+          labelSetup.style.opacity = "1";
+        } else {
+          labelSetup.textContent = "🟠 ¡Muy alto! Aléjate un poco";
+          labelSetup.style.opacity = "0";
+        }
       }
+
       micPreviewRaf = requestAnimationFrame(tick);
     };
     tick();
