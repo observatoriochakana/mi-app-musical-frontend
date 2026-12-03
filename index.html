@@ -1225,6 +1225,20 @@
     <!-- LISTADO COMUNITARIO DE PLUGINS WAM 2.0 -->
     <div style="margin-bottom:0.85rem;">
       <div class="small-label" style="color:var(--sage-green); font-weight:700; margin-bottom:0.35rem;">🌍 Banco Comunitario WAM 2.0 (Clic para Insertar en Master):</div>
+            <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.45rem;">
+        <input type="text" id="wam-dir-search" class="warm-input" style="flex:1; min-width:160px; padding:0.3rem 0.5rem; font-size:0.76rem;"
+          placeholder="🔍 Buscar entre 55+ plugins WAM 2.0 (ej: Grey Hole, Reverb, Synth, Delay)..."
+          oninput="renderCommunityWamDirectory()" />
+        <select id="wam-dir-cat" class="warm-select" style="padding:0.3rem 0.45rem; font-size:0.76rem;" onchange="renderCommunityWamDirectory()">
+          <option value="ALL">Todas las categorías</option>
+          <option value="Effect">🎛 Efectos (Reverb, Delay, Fuzz, EQ)</option>
+          <option value="Instrument">🎹 Instrumentos &amp; Sintetizadores</option>
+          <option value="Modulation">🌀 Modulación</option>
+          <option value="MIDI">🎼 Secuenciadores &amp; MIDI</option>
+          <option value="Visualization">📊 Visualizadores</option>
+        </select>
+      </div>
+
       <div id="wam-community-directory" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(215px, 1fr)); gap:0.45rem; max-height:190px; overflow-y:auto; padding:0.3rem; background:rgba(13,11,10,0.4); border-radius:6px; border:1px solid var(--border-warm);"></div>
     </div>
 

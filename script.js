@@ -8278,17 +8278,47 @@ const DEFAULT_COMMUNITY_WAM2_PLUGINS = [
 
 let communityWamCatalog = [];
 
-function loadCommunityWamDirectory() {
+async function loadCommunityWamDirectory() {
+  let merged = [...DEFAULT_COMMUNITY_WAM2_PLUGINS];
+
+  // 1. Cargar los plugins guardados localmente por el usuario
   try {
     const saved = JSON.parse(localStorage.getItem("ethnoreaper_community_wam2_only") || "[]");
-    const merged = [...DEFAULT_COMMUNITY_WAM2_PLUGINS];
     saved.forEach(item => {
       if (!merged.some(m => m.url === item.url)) merged.push(item);
     });
-    communityWamCatalog = merged;
-  } catch (e) {
-    communityWamCatalog = [...DEFAULT_COMMUNITY_WAM2_PLUGINS];
-  }
+  } catch (e) {}
+
+  // 2. Sincronizar los 55+ plugins oficiales de webaudiomodules.com/community/plugins.json
+  try {
+    const baseRepo = ["https:/", "www.webaudiomodules.com", "community", "plugins"].join("/");
+    const res = await fetch(`${baseRepo}.json`);
+    if (res.ok) {
+      const remotePlugins = await res.json();
+      if (Array.isArray(remotePlugins)) {
+        remotePlugins.forEach(rp => {
+          if (!rp.path || !rp.name) return;
+          const cats = Array.isArray(rp.category) ? rp.category : [];
+          if (cats.includes("Video")) return; // Omitir shaders de video, mantener audio/MIDI
+
+          const fullUrl = `${baseRepo}/${rp.path}`;
+          if (!merged.some(m => m.url === fullUrl)) {
+            merged.push({
+              id: rp.identifier || `wam_remote_${merged.length}`,
+              name: rp.name,
+              vendor: rp.vendor || "Comunidad WAM",
+              category: cats.join(" • ") || "Effect",
+              mainCat: cats[0] || "Effect",
+              desc: rp.description || "",
+              url: fullUrl
+            });
+          }
+        });
+      }
+    }
+  } catch (err) {}
+
+  communityWamCatalog = merged;
   renderCommunityWamDirectory();
 }
 
@@ -8296,11 +8326,30 @@ function renderCommunityWamDirectory() {
   const grid = document.getElementById("wam-community-directory");
   if (!grid) return;
 
-  grid.innerHTML = communityWamCatalog.map(p => `
-    <div style="background:var(--bg-card); border:1px solid var(--border-warm); border-radius:6px; padding:0.45rem; display:flex; flex-direction:column; justify-content:space-between; gap:0.35rem;">
+  const query = (document.getElementById("wam-dir-search")?.value || "").toLowerCase().trim();
+  const catFilter = document.getElementById("wam-dir-cat")?.value || "ALL";
+
+  const filtered = communityWamCatalog.filter(p => {
+    const matchesText = !query ||
+      p.name.toLowerCase().includes(query) ||
+      (p.category || "").toLowerCase().includes(query) ||
+      (p.desc || "").toLowerCase().includes(query);
+    const matchesCat = catFilter === "ALL" ||
+      (p.mainCat && p.mainCat === catFilter) ||
+      (p.category && p.category.includes(catFilter));
+    return matchesText && matchesCat;
+  });
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<p class="muted-text" style="grid-column:1/-1; padding:0.5rem;">No se encontraron plugins con ese filtro.</p>`;
+    return;
+  }
+
+  grid.innerHTML = filtered.map(p => `
+    <div style="background:var(--bg-card); border:1px solid var(--border-warm); border-radius:6px; padding:0.45rem; display:flex; flex-direction:column; justify-content:space-between; gap:0.35rem;" title="${p.desc || p.name}">
       <div>
         <strong style="font-size:0.78rem; color:var(--amber-primary); display:block;">🔌 ${p.name}</strong>
-        <span class="small-label" style="font-size:0.68rem;">${p.category || "Efecto WAM 2.0"}</span>
+        <span class="small-label" style="font-size:0.67rem; display:block;">${p.category || "WAM 2.0"} ${p.vendor ? `• ${p.vendor}` : ""}</span>
       </div>
       <button class="btn-xs btn-primary-warm full-width" onclick="launchCommunityWam2Item('${p.id}')">⚡ Insertar WAM 2.0</button>
     </div>
