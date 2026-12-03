@@ -5701,7 +5701,12 @@ async function switchCommunityTab(tabName) {
         </div>
       `).join("");
     } catch (e) {
-      container.innerHTML = `<p class="feedback-msg">⚠ Esperando conexión con Render. Intenta en unos segundos.</p>`;
+      container.innerHTML = `<p class="feedback-msg">⏳ Despertando servidor Render... Reintentando automáticamente en 4s...</p>`;
+      setTimeout(() => {
+        if (!document.getElementById("community-hub-modal")?.classList.contains("hidden")) {
+          switchCommunityTab("sesiones");
+        }
+      }, 4000);
     }
     
     } else if (tabName === "instrumentos") {

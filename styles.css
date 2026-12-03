@@ -892,3 +892,53 @@ body.stage-performance-mode .daw-workspace {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   AJUSTE DE VENTANAS EMERGENTES (MODALES) Y LIMPIEZA FINAL EN TELÉFONO
+   ========================================================================== */
+@media (max-width: 768px) {
+  /* Evitar que cualquier ventana emergente se salga por el borde derecho */
+  .modal-backdrop {
+    padding: 0.5rem !important;
+    align-items: center !important;
+  }
+
+  .modal-box {
+    width: 95vw !important;
+    max-width: 95vw !important;
+    max-height: 88vh !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding: 0.9rem !important;
+    box-sizing: border-box !important;
+  }
+
+  .modal-header h2,
+  .modal-header h3 {
+    font-size: 1rem !important;
+  }
+
+  /* Hacer que las pestañas internas del Espacio Común se ajusten sin cortarse */
+  #community-hub-modal .modal-box > div:nth-child(2),
+  #community-hub-modal [style*="display:flex"] {
+    flex-wrap: wrap !important;
+    gap: 0.35rem !important;
+  }
+
+  #community-hub-modal button {
+    font-size: 0.74rem !important;
+    padding: 0.4rem 0.55rem !important;
+  }
+
+  /* Ocultar controles exclusivos de PC y dejar 3 filas pares exactas (6 botones) */
+  button[onclick*="createCollaborativeInviteLink"],
+  .daw-workspace > .editor-center,
+  .scenes-strip,
+  [class*="scene"],
+  .transport-bar label:has(#bpm-input),
+  .transport-bar label:has(#grid-snap-select),
+  .transport-bar label:has(#swing-input),
+  .transport-bar label:has(#precount-toggle) {
+    display: none !important;
+  }
+}
