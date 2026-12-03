@@ -136,7 +136,7 @@
       </div>
 
       <div class="transport-export">
-     <button class="btn-secondary-warm btn-sm" onclick="exportProjectFileEthno()" title="Descargar proyecto completo (.ethno) para continuar después">💾 Guardar Proyecto</button>
+        <button class="btn-secondary-warm btn-sm" onclick="exportProjectFileEthno()" title="Descargar proyecto completo (.ethno) para continuar después">💾 Guardar Proyecto</button>
         <input type="file" id="load-ethno-input" accept=".ethno,.json,.rpp,.mid,.midi,.wav,.mp3,.flac,.ogg,.m4a" multiple style="display:none" onchange="importProjectFileEthno(this.files)" />
         <button class="btn-secondary-warm btn-sm" onclick="document.getElementById('load-ethno-input').click()" title="Abrir proyecto .ethno, REAPER (.rpp), MIDI (.mid) o Stems de otros DAWs">📂 Abrir Proyecto / DAW</button>
                 <button class="btn-primary-warm btn-sm" onclick="openExportModal()" title="Abrir opciones de exportación Master">⬇ Exportar Master</button>
@@ -145,8 +145,8 @@
                 <button id="btn-master-tape-rec" class="transport-btn" onclick="toggleMasterTapeRecording()" title="Grabar todo lo que suena en vivo (Bordones, Base Rítmica, Teclado y Pistas)">📼 Grabar En Vivo</button>
                 <button class="transport-btn" onclick="openCommunityModal('sesiones')">🌍 Sesiones Abiertas</button>
                 <button class="transport-btn" onclick="openShareSessionModal()">📤 Compartir Sesión</button>
-                <button class="transport-btn" onclick="createCollaborativeInviteLink()" title="Generar enlace directo para que otro músico abra tu sesión y grabe encima">🔗 Invitar a Grabar</button>
-                <button class="btn-icon" onclick="toggleShortcutsModal(true)" title="Ver Atajos de Teclado REAPER">⌨</button>
+                <button class="transport-btn desktop-only-btn" onclick="createCollaborativeInviteLink()" title="Generar enlace directo para que otro músico abra tu sesión y grabe encima">🔗 Invitar a Grabar</button>
+                <button class="transport-btn desktop-only-btn" onclick="toggleShortcutsModal(true)" style="padding: 0.48rem 0.85rem; font-size: 0.85rem; font-weight: 600;" title="Ver atajos de teclado estilo REAPER (?)">⌨ Atajos Teclado</button>
       </div>
     </section>
 

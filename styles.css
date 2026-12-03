@@ -897,6 +897,11 @@ body.stage-performance-mode .daw-workspace {
    AJUSTE DE VENTANAS EMERGENTES (MODALES) Y LIMPIEZA FINAL EN TELÉFONO
    ========================================================================== */
 @media (max-width: 768px) {
+  .desktop-only-btn {
+    display: none !important;
+  }
+}
+
   /* Evitar que cualquier ventana emergente se salga por el borde derecho */
   .modal-backdrop {
     padding: 0.5rem !important;
