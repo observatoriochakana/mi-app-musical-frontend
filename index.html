@@ -308,6 +308,7 @@
           <p class="small-text muted-text">Formatos: MP3, WAV, OGG, FLAC, M4A, AAC</p>
           <input type="file" id="local-audio-upload" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac" multiple style="display:none" onchange="importLocalAudioFiles(this.files)" />
           <button class="btn-secondary-warm btn-xs full-width" onclick="document.getElementById('local-audio-upload').click()">📂 Cargar Pista(s) de Audio</button>
+          <button class="btn-secondary-warm btn-xs full-width mt-sm" onclick="bounceImportedTracksToSingleStem()" title="Mezcla todas las pistas activas con su volumen y paneo en 1 sola pista limpia">🔀 Consolidar Pistas en 1</button>
           <div id="imported-audio-list" class="mic-clips-list"></div>
 
         </div>
@@ -1151,6 +1152,10 @@
         </label>
         <label class="checkbox-inline small-text" style="margin-top:0.35rem;">
           <input type="checkbox" id="mic-modal-normalize" checked /> Normalizar volumen al terminar (anti-saturación)
+        </label>
+        <label class="checkbox-inline desktop-only-btn" style="font-size:0.8rem; color:var(--amber-primary);">
+          <input type="checkbox" id="mic-modal-live-reverb-monitor" />
+          <span>🎧 Escuchar mi voz/instrumento con sala cálida mientras grabo (Solo PC con audífonos)</span>
         </label>
               <div id="mic-setup-tracks-selector-box" style="background:#14110f; border:1px solid var(--border-warm); border-radius:6px; padding:0.5rem; margin:0.35rem 0; max-height:130px; overflow-y:auto;">
         <div class="small-label" style="color:var(--amber-primary); font-weight:700; margin-bottom:0.3rem;">🎚 Pistas activas para escuchar durante la toma (todas desmarcadas = silenciar todo):</div>

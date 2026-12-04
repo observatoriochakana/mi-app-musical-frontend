@@ -2410,6 +2410,7 @@ async function beginActualMicCapture() {
   try {
     applyAutoMuteBeforeMicRecord();
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    startLiveVocalReverbMonitor(stream);
     micRecorder = new MediaRecorder(stream);
     micChunks = [];
     currentMicMarkers = [];
@@ -2559,6 +2560,7 @@ function stopMicRecording() {
     micRecorder.stop();
     micRecorder.stream.getTracks().forEach(t => t.stop());
   }
+  stopLiveVocalReverbMonitor();
   stopMicPreviewMeter();
   document.getElementById("mic-live-meter-wrap")?.classList.add("hidden");
   pauseImportedAudios();
@@ -2975,6 +2977,8 @@ function renderImportedAudioList() {
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:135px; font-weight:600;" title="${item.name}">🎵 ${item.name}</span>
         <div style="display:flex; gap:0.25rem;">
+                  <button class="ms-btn" onclick="applySmoothFadeInOut(${item.id})" title="Aplicar Fade In y Fade Out suave (50 ms)">📐</button>
+                  <button class="ms-btn" onclick="duplicateTrackWideStereo(${item.id})" title="Efecto Estéreo Ancho: Pone original en L 0.6 y crea copia en R 0.6 + 15 ms">👯</button>
                   <button class="ms-btn" onclick="normalizeSingleImportedTrack(${item.id})" title="Normalizar volumen óptimo de esta pista (REAPER Normalize)">📏</button>
           <button class="ms-btn ${item.phaseInverted ? "mute-on" : ""}" onclick="toggleImportedAudioPhase(${item.id})" title="Invertir Fase / Polaridad (Ø)">Ø</button>  
         <button class="ms-btn ${item.muted ? "mute-on" : ""}" onclick="toggleImportedAudioMute(${item.id})" title="Mute (M)">M</button>
@@ -8552,5 +8556,189 @@ function setImportedAudioPan(id, val) {
   const lbl = document.getElementById(`imp-pan-label-${id}`);
   if (lbl) {
     lbl.textContent = panVal === 0 ? "Centro" : (panVal < 0 ? `L ${Math.abs(panVal)}` : `R ${panVal}`);
+  }
+}
+
+// ==========================================================================
+// 4 MEJORAS PRO: CONSOLIDAR (BOUNCE), FADE IN/OUT, MONITOR REVERB Y DOBLE ESTÉREO
+// ==========================================================================
+
+// 1. DUPLICAR PISTA CON EFECTO ESTÉREO ANCHO AUTOMÁTICO (L 0.6 / R 0.6 + 15 ms)
+function duplicateTrackWideStereo(id) {
+  const orig = state.importedAudioTracks.find(a => a.id === id);
+  if (!orig || !orig.arrayBuffer) return;
+
+  // Configurar pista original a la izquierda (L 0.6)
+  orig.pan = -0.6;
+  setImportedAudioPan(orig.id, -0.6);
+
+  // Crear copia exacta paneada a la derecha (R 0.6) y desfasada +15 ms
+  const copyBuf = orig.arrayBuffer.slice(0);
+  const copyBlob = new Blob([copyBuf], { type: "audio/wav" });
+  const copyUrl = URL.createObjectURL(copyBlob);
+  const copyAudioEl = new Audio(copyUrl);
+  copyAudioEl.preload = "auto";
+
+  const copyId = Date.now() + Math.floor(Math.random() * 999);
+  const copyItem = {
+    id: copyId,
+    name: `${orig.name} (Doble R +15ms)`,
+    url: copyUrl,
+    arrayBuffer: copyBuf,
+    audioEl: copyAudioEl,
+    volume: orig.volume,
+    pan: 0.6,
+    offsetMs: (orig.offsetMs || 0) + 15,
+    muted: orig.muted,
+    solo: false
+  };
+
+  state.importedAudioTracks.push(copyItem);
+  renderImportedAudioList();
+  setImportedAudioPan(copyId, 0.6);
+  showToast("👯 Efecto Estéreo Ancho aplicado: Original L 0.6 + Copia R 0.6 (+15 ms)");
+}
+
+// 2. FADE IN Y FADE OUT SUAVE (50 ms) EN PISTA DE AUDIO
+async function applySmoothFadeInOut(id) {
+  const item = state.importedAudioTracks.find(a => a.id === id);
+  if (!item || !item.arrayBuffer) return;
+
+  try {
+    initAudioEngine();
+    const decoded = await audioCtx.decodeAudioData(item.arrayBuffer.slice(0));
+    const sr = decoded.sampleRate;
+    const fadeSamples = Math.min(Math.floor(sr * 0.06), Math.floor(decoded.length / 4));
+
+    for (let ch = 0; ch < decoded.numberOfChannels; ch++) {
+      const data = decoded.getChannelData(ch);
+      for (let i = 0; i < fadeSamples; i++) {
+        const gainIn = i / fadeSamples;
+        data[i] *= gainIn;
+        const endIdx = decoded.length - 1 - i;
+        if (endIdx >= 0) data[endIdx] *= gainIn;
+      }
+    }
+
+    const wavBlob = audioBufferToWav(decoded, 16);
+    if (item.audioEl) item.audioEl.pause();
+    if (item.url) URL.revokeObjectURL(item.url);
+
+    item.url = URL.createObjectURL(wavBlob);
+    item.arrayBuffer = await wavBlob.arrayBuffer();
+    item.audioEl = new Audio(item.url);
+    item.audioEl.preload = "auto";
+    item._pannerNode = null;
+    item._mediaSourceNode = null;
+    item.peaks = null;
+
+    if (!item.name.includes("📐")) item.name = `${item.name} 📐`;
+    renderImportedAudioList();
+    setImportedAudioPan(item.id, item.pan || 0);
+    showToast(`📐 Fade In/Out suave aplicado a "${item.name}"`);
+  } catch (e) {
+    showToast("⚠ No se pudo aplicar Fade en esta pista.");
+  }
+}
+
+// 3. CONSOLIDAR (BOUNCE) TODAS LAS PISTAS ACTIVAS EN 1 SOLA PISTA ESTÉREO
+async function bounceImportedTracksToSingleStem() {
+  const anySolo = isAnyTrackSoloed();
+  const activeList = state.importedAudioTracks.filter(a => !a.muted && (!anySolo || a.solo) && a.arrayBuffer);
+
+  if (activeList.length < 2) {
+    return showToast("⚠ Necesitas al menos 2 pistas activas para consolidarlas en 1.");
+  }
+
+  try {
+    initAudioEngine();
+    showToast(`🔀 Consolidando ${activeList.length} pistas con su volumen y paneo...`);
+
+    const sr = 44100;
+    let maxSec = 2;
+    const decodedItems = [];
+
+    for (const item of activeList) {
+      const dec = await audioCtx.decodeAudioData(item.arrayBuffer.slice(0));
+      const offsetSec = Math.max(0, (item.offsetMs || 0) / 1000);
+      if (dec.duration + offsetSec > maxSec) maxSec = dec.duration + offsetSec;
+      decodedItems.push({ item, dec, offsetSec });
+    }
+
+    const offCtx = new OfflineAudioContext(2, Math.ceil(maxSec * sr), sr);
+    decodedItems.forEach(({ item, dec, offsetSec }) => {
+      const src = offCtx.createBufferSource();
+      const gain = offCtx.createGain();
+      const panner = offCtx.createStereoPanner();
+      src.buffer = dec;
+      gain.gain.value = item.volume;
+      panner.pan.value = item.pan || 0;
+      src.connect(gain);
+      gain.connect(panner);
+      panner.connect(offCtx.destination);
+      src.start(offsetSec);
+    });
+
+    const rendered = await offCtx.startRendering();
+    const wavBlob = audioBufferToWav(rendered, 16);
+    const url = URL.createObjectURL(wavBlob);
+    const arrBuf = await wavBlob.arrayBuffer();
+    const audioEl = new Audio(url);
+    audioEl.preload = "auto";
+
+    // Silenciar pistas originales para que no se duplique el sonido
+    activeList.forEach(a => { a.muted = true; });
+
+    state.importedAudioTracks.push({
+      id: Date.now(),
+      name: `🔀 Mezcla Consolidada (${activeList.length} pistas)`,
+      url,
+      arrayBuffer: arrBuf,
+      audioEl,
+      volume: 0.9,
+      pan: 0,
+      muted: false,
+      solo: false
+    });
+
+    renderImportedAudioList();
+    refreshLiveAudioMuting();
+    showToast("✅ Pistas consolidadas en 1 sola pista estéreo limpia");
+  } catch (e) {
+    showToast("⚠ No se pudo consolidar las pistas.");
+  }
+}
+
+// 4. MONITOREO VOCAL DIRECTO CON REVERB SUTIL AL GRABAR (SOLO PC)
+let liveMonitorSource = null;
+let liveMonitorGain = null;
+
+function startLiveVocalReverbMonitor(micStream) {
+  stopLiveVocalReverbMonitor();
+  if (isMobileLiteMode()) return;
+  const wantsMonitor = document.getElementById("mic-modal-live-reverb-monitor")?.checked;
+  if (!wantsMonitor || !audioCtx || !micStream) return;
+
+  try {
+    liveMonitorSource = audioCtx.createMediaStreamSource(micStream);
+    const wetConv = audioCtx.createConvolver();
+    wetConv.buffer = createImpulseResponse(1.4, 2.8);
+    liveMonitorGain = audioCtx.createGain();
+    liveMonitorGain.gain.value = 0.35;
+
+    liveMonitorSource.connect(wetConv);
+    wetConv.connect(liveMonitorGain);
+    liveMonitorGain.connect(audioCtx.destination);
+  } catch (e) {}
+}
+
+function stopLiveVocalReverbMonitor() {
+  if (liveMonitorSource) {
+    try { liveMonitorSource.disconnect(); } catch (e) {}
+    liveMonitorSource = null;
+  }
+  if (liveMonitorGain) {
+    try { liveMonitorGain.disconnect(); } catch (e) {}
+    liveMonitorGain = null;
   }
 }
