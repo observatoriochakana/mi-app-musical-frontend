@@ -8243,7 +8243,7 @@ function toggleFxAutomationRead() {
   const btn = document.getElementById("btn-fx-automation-read");
   if (btn) {
     btn.className = isReadingFxAutomation ? "btn-xs btn-primary-warm" : "btn-xs btn-secondary-warm";
-    btn.textContent = isReadingFxAutomation ? "▶ Leer FX: ON" : "⏸ Leer FX: OFF";
+    btn.textContent = isReadingFxAutomation ? "▶ Play FX: ON" : "⏸ Pause FX: OFF";
   }
 }
 

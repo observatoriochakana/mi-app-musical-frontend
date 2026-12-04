@@ -1255,3 +1255,29 @@ body.stage-performance-mode .daw-workspace {
   }
 }
 
+/* ==========================================================================
+   TAMAÑOS UNIFORMES DE BOTONES EN FRANJA AZUL (SOLO COMPUTADOR)
+   ========================================================================== */
+@media (min-width: 769px) {
+  /* Grupo 1: Rew, Play, Stop, Rec MIDI, Loop, Click -> Todos exactamente del mismo ancho */
+  .transport-bar .transport-controls .transport-btn {
+    min-width: 108px !important;
+    width: 108px !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 0.48rem 0.4rem !important;
+  }
+
+  /* Grupo 2: Guardar Proyecto hasta Atajos Teclado -> Todos exactamente del mismo ancho */
+  .transport-bar > div:last-child .transport-btn,
+  .transport-bar > div:last-child label.transport-btn {
+    min-width: 158px !important;
+    width: 158px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    padding: 0.48rem 0.5rem !important;
+    box-sizing: border-box !important;
+  }
+}

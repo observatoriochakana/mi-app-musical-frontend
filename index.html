@@ -144,7 +144,7 @@
                 <button class="btn-primary-warm btn-sm" onclick="openExportModal()" title="Abrir opciones de exportación Master">⬇ Exportar Master</button>
                 <button class="transport-btn" onclick="exportSessionTechnicalSheet()" title="Descargar resumen técnico de esta sesión (BPM, escala, instrumentos, FX y marcadores)">📄 Ficha Sesión</button>
                 <button id="btn-stage-mode" class="transport-btn" onclick="toggleStagePerformanceMode()" title="Ocultar edición profunda para tocar en vivo sin distracciones">🎭 Modo Escenario</button>
-                <button id="btn-master-tape-rec" class="transport-btn" onclick="toggleMasterTapeRecording()" title="Grabar todo lo que suena en vivo (Bordones, Base Rítmica, Teclado y Pistas)">📼 Grabar En Vivo</button>
+                <button id="btn-master-tape-rec" class="transport-btn" onclick="toggleMasterTapeRecording()" title="Grabar todo lo que suena en vivo (Bordones, Base Rítmica, Teclado y Pistas)">📼 Live Rec</button>
                 <button class="transport-btn" onclick="openCommunityModal('sesiones')">🌍 Sesiones Abiertas</button>
                 <button class="transport-btn" onclick="openShareSessionModal()">📤 Compartir Sesión</button>
                 <button class="transport-btn desktop-only-btn" onclick="createCollaborativeInviteLink()" title="Generar enlace directo para que otro músico abra tu sesión y grabe encima">🔗 Invitar a Grabar</button>
@@ -438,8 +438,8 @@
       </div>
 
             <div style="display:flex; gap:0.3rem; align-items:center; justify-content:space-between; background:var(--bg-deep); padding:0.35rem 0.5rem; border-radius:6px; border:1px solid var(--border-warm); margin-bottom:0.2rem;">
-        <button id="btn-fx-automation-rec" class="btn-xs btn-secondary-warm" onclick="toggleFxAutomationRecord()" title="Graba mientras mueves perillas de efectos en reproducción">✍️ Grabar FX</button>
-        <button id="btn-fx-automation-read" class="btn-xs btn-primary-warm" onclick="toggleFxAutomationRead()" title="Leer movimientos grabados automáticamente">▶ Leer FX: ON</button>
+        <button id="btn-fx-automation-rec" class="btn-xs btn-secondary-warm" onclick="toggleFxAutomationRecord()" title="Graba mientras mueves perillas de efectos en reproducción">✍️ Rec FX</button>
+        <button id="btn-fx-automation-read" class="btn-xs btn-primary-warm" onclick="toggleFxAutomationRead()" title="Leer movimientos grabados automáticamente">▶ Play FX: ON</button>
         <button class="btn-xs btn-danger" onclick="clearFxAutomationData()" title="Borrar automatización grabada">🗑</button>
       </div>
 
@@ -640,7 +640,7 @@
       </p>
 
       <div style="margin: 0.85rem 0; display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center;">
-        <button id="btn-sampler-mic-rec" class="btn-danger btn-sm" onclick="toggleSamplerLiveRecording()">🔴 Grabar Nota(s) en Vivo</button>
+        <button id="btn-sampler-mic-rec" class="btn-danger btn-sm" onclick="toggleSamplerLiveRecording()">🔴 Rec Nota(s) Live</button>
         <input type="file" id="instrument-sample-files" accept="audio/*,.wav,.mp3,.ogg,.flac,.m4a" multiple style="display:none" onchange="handleInstrumentSamplesUpload(this.files)" />
         <button class="btn-secondary-warm btn-sm" onclick="document.getElementById('instrument-sample-files').click()">📂 Subir Audio (.wav/.mp3)</button>
         <button class="btn-secondary-warm btn-xs" onclick="clearInstrumentSamples()">🧹 Limpiar Notas</button>
