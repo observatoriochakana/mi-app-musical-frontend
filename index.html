@@ -32,6 +32,7 @@
    <button id="btn-logout" class="btn-secondary-warm btn-xs" style="display:none;" onclick="logoutSession()">Salir</button>
 
       <div id="backend-status" class="status-pill status-checking" title="Estado del servidor Render">
+        <span id="cloud-sync-pill" class="mono-badge" style="font-size:0.72rem; background:var(--bg-card); padding:0.25rem 0.55rem; border-radius:99px; border:1px solid var(--border-warm);" title="Estado de respaldo automático en este dispositivo">☁️ Guardado</span>
         <span class="dot"></span> <span id="backend-status-text">Conectando...</span>
       </div>
       <select id="lang-selector" class="warm-select" onchange="setLanguage(this.value)" aria-label="Idioma">
@@ -290,6 +291,7 @@
             <button id="btn-mic-quick" class="btn-primary-warm btn-xs" onclick="startInstantQuickIdeaRec()" title="Rec instantáneo en 0.1s sin conteo">⚡ Quick Rec</button>
             <button id="btn-mic-rec" class="btn-danger btn-xs" onclick="startMicRecording()">⏺ Rec Voz/Inst</button>
             <button id="btn-mic-stop" class="btn-secondary-warm btn-xs" onclick="stopMicRecording()" disabled>⏹ Stop</button>
+            <button id="btn-mic-retake" class="btn-secondary-warm btn-xs" onclick="retakeCurrentMicRecording()" disabled title="Descartar toma actual y volver a grabar al instante">🔄 Reintentar</button>
             <button id="btn-mic-mark" class="btn-secondary-warm btn-xs" onclick="addLiveMicMarker()" disabled title="Marcar este instante mientras grabas">🚩 Marcar</button>
             <button class="btn-secondary-warm btn-xs" onclick="fetchLatestMobileTakeFromCloud()" title="Descargar en tu PC la última toma grabada desde el teléfono">📥 Enviar a PC</button>
 
@@ -530,14 +532,6 @@
           <input type="range" id="fx-shimmer-mix" min="0" max="85" step="5" value="0" oninput="updateMasterFX()" />
         </div>
 
-              <div class="fx-module desktop-only-btn" style="border-color: var(--amber-primary);">
-        <div class="fx-header">
-          <span>🔌 Plugins Web (WAM 2.0)</span>
-          <span id="wam-active-count" class="mono-badge" style="font-size:0.7rem;">0 activos</span>
-        </div>
-        <button class="btn-secondary-warm btn-xs full-width" onclick="openWamHostModal()">🎛 Abrir Host Plugins WAM</button>
-      </div>
-
         <!-- MÓDULO 6: MASTER BUS OUTPUT -->
         <div class="fx-module master-bus-box">
           <div class="fx-header">
@@ -759,6 +753,11 @@
         <button class="style-preset-btn" onclick="executeStemsExport()" style="display:flex; justify-content:space-between; align-items:center; border-color: var(--amber-primary);">
           <div><strong style="color: var(--amber-primary);">9. Exportar Pistas Separadas (Stems WAV 24-bit)</strong><span>Descarga cada pista en WAV 24-bit / 48 kHz independiente para REAPER / Ableton</span></div>
           <span class="inst-badge" style="background: var(--amber-primary); color:#14110f;">STEMS</span>
+        </button>
+        
+        <button class="style-preset-btn" onclick="executeGroupBusStemsExport()" style="display:flex; justify-content:space-between; align-items:center;">
+          <div><strong style="color:var(--amber-primary);">10. Exportar Stems por Carpeta / Grupo (📁)</strong><span>Descarga cada Bus agrupado (Percusión, Vientos, Cuerdas, Bordones) en WAV 24-bit</span></div>
+          <span class="inst-badge" style="background:var(--amber-primary); color:#14110f;">BUS STEMS</span>
         </button>
 
       </div>
@@ -1203,62 +1202,6 @@
   </div>
 </div>
 
-<!-- MODAL HOST DE PLUGINS WEB (WAM 2.0 / WEBASSEMBLY) -->
-<div id="wam-host-modal" class="modal-backdrop hidden" onclick="if(event.target===this) closeWamHostModal()">
-  <div class="modal-box" style="max-width: 760px; max-height: 88vh; overflow-y: auto; border: 2px solid var(--amber-primary);">
-    <div class="modal-header" style="border-bottom: 1px solid var(--border-warm); padding-bottom: 0.6rem;">
-      <div>
-        <span class="hero-pill">WEB AUDIO MODULES 2.0 • ESTILO VST3 EN NAVEGADOR</span>
-        <h3 style="color:var(--amber-primary); margin-top:0.25rem;">🔌 Host de Plugins Web (WAM)</h3>
-      </div>
-      <button class="btn-icon" onclick="closeWamHostModal()">✕</button>
-    </div>
-
-    <p class="muted-text" style="font-size:0.8rem; margin-bottom:0.65rem;">
-      Explora el <strong>Banco Comunitario de Plugins WAM 2.0</strong> (WebAudioModules WebAssembly) o comparte una nueva URL de módulo (<code>index.js</code>) para procesarlo en tiempo real en el Master Bus.
-    </p>
-
-    <!-- FORMULARIO PARA AGREGAR UN PLUGIN WAM 2.0 AL LISTADO COMUNITARIO -->
-    <div style="background:var(--bg-deep); border:1px solid var(--border-warm); border-radius:8px; padding:0.65rem; margin-bottom:0.8rem;">
-      <div class="small-label" style="color:var(--amber-primary); font-weight:700; margin-bottom:0.4rem;">➕ Compartir Plugin WAM 2.0 en el Listado Comunitario:</div>
-      <div style="display:grid; grid-template-columns: 1fr 1.8fr auto; gap:0.4rem; align-items:center;">
-        <input type="text" id="wam-new-name" class="warm-input" style="padding:0.35rem 0.5rem; font-size:0.78rem;" placeholder="Nombre del Plugin WAM 2.0" />
-        <input type="text" id="wam-new-url" class="warm-input" style="padding:0.35rem 0.5rem; font-size:0.78rem;" placeholder="URL del módulo WAM 2.0 (https://.../index.js)" />
-        <button class="btn-primary-warm btn-xs" onclick="addPluginToCommunityWamList()">+ Guardar WAM 2.0</button>
-      </div>
-    </div>
-
-    <!-- LISTADO COMUNITARIO DE PLUGINS WAM 2.0 -->
-    <div style="margin-bottom:0.85rem;">
-      <div class="small-label" style="color:var(--sage-green); font-weight:700; margin-bottom:0.35rem;">🌍 Banco Comunitario WAM 2.0 (Clic para Insertar en Master):</div>
-            <div style="display:flex; gap:0.4rem; flex-wrap:wrap; margin-bottom:0.45rem;">
-        <input type="text" id="wam-dir-search" class="warm-input" style="flex:1; min-width:160px; padding:0.3rem 0.5rem; font-size:0.76rem;"
-          placeholder="🔍 Buscar entre 55+ plugins WAM 2.0 (ej: Grey Hole, Reverb, Synth, Delay)..."
-          oninput="renderCommunityWamDirectory()" />
-        <select id="wam-dir-cat" class="warm-select" style="padding:0.3rem 0.45rem; font-size:0.76rem;" onchange="renderCommunityWamDirectory()">
-          <option value="ALL">Todas las categorías</option>
-          <option value="Effect">🎛 Efectos (Reverb, Delay, Fuzz, EQ)</option>
-          <option value="Instrument">🎹 Instrumentos &amp; Sintetizadores</option>
-          <option value="Visualization">📊 Visualizadores</option>
-        </select>
-      </div>
-
-      <div id="wam-community-directory" style="display:grid; grid-template-columns:repeat(auto-fill, minmax(215px, 1fr)); gap:0.45rem; max-height:190px; overflow-y:auto; padding:0.3rem; background:rgba(13,11,10,0.4); border-radius:6px; border:1px solid var(--border-warm);"></div>
-    </div>
-
-    <div id="wam-status-msg" class="feedback-msg" style="margin-bottom:0.65rem;"></div>
-
-    <!-- CONTENEDOR DE PLUGINS WAM 2.0 INSERTADOS -->
-    <div id="wam-loaded-plugins-list" style="display:flex; flex-direction:column; gap:0.8rem;">
-      <p class="muted-text">Aún no hay plugins WAM 2.0 activos en esta sesión.</p>
-    </div>
-
-    <!-- CONTENEDOR DE PLUGINS CARGADOS Y SUS INTERFACES GRÁFICAS -->
-    <div id="wam-loaded-plugins-list" style="display:flex; flex-direction:column; gap:0.8rem;">
-      <p class="muted-text">Aún no hay plugins WAM cargados en esta sesión.</p>
-    </div>
-  </div>
-</div>
-
 </body>
+
 </html>

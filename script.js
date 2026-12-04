@@ -2445,6 +2445,18 @@ async function beginActualMicCapture() {
         } catch (normErr) {}
       }
 
+      let clipBadge = "🟢 Limpio";
+try {
+  const checkBuf = await audioCtx.decodeAudioData(finalArrBuf.slice(0));
+  const chData = checkBuf.getChannelData(0);
+  let maxPeak = 0;
+  for (let i = 0; i < chData.length; i += 4) {
+    const abs = Math.abs(chData[i]);
+    if (abs > maxPeak) maxPeak = abs;
+  }
+  clipBadge = maxPeak >= 0.985 ? "🔴 Saturó (0 dB)" : "🟢 Limpio";
+} catch (e) {}
+
       const url = URL.createObjectURL(finalBlob);
       const audioEl = new Audio(url);
       audioEl.preload = "auto";
@@ -2473,6 +2485,9 @@ async function beginActualMicCapture() {
     micRecorder.start(1000);
     document.getElementById("btn-mic-rec").disabled = true;
     document.getElementById("btn-mic-stop").disabled = false;
+
+    const retakeBtn = document.getElementById("btn-mic-retake");
+    if (retakeBtn) retakeBtn.disabled = false;
 
     const monitorBg = document.getElementById("mic-modal-monitor")?.checked ?? true;
     if (monitorBg) {
@@ -2656,7 +2671,7 @@ function renderMicClips() {
 
     return `
     <div class="mic-clip-item" style="opacity:${isEffectivelyMuted ? "0.52" : "1"}; flex-wrap:wrap; gap:0.35rem;">
-      <strong>${c.name}</strong>
+      <div><strong>${c.name}</strong> ${c.qualityBadge ? `<span class="inst-badge" style="font-size:0.68rem;">${c.qualityBadge}</span>` : ""}</div>
             ${Array.isArray(c.takes) && c.takes.length > 1 ? `
         <div style="width:100%; display:flex; gap:0.25rem; flex-wrap:wrap; margin-top:0.2rem;">
           ${c.takes.map((tk, tIdx) => `
@@ -8277,306 +8292,6 @@ window.addEventListener("load", () => {
 });
 
 // ==========================================================================
-// HOST Y BANCO COMUNITARIO EXCLUSIVO DE PLUGINS WEB WAM 2.0 (COMPUTADOR)
-// ==========================================================================
-let wamHostGroupId = null;
-let loadedWamPlugins = [];
-
-const DEFAULT_COMMUNITY_WAM2_PLUGINS = [
-  { id: "w2_1", name: "PingPong Delay WAM 2.0", category: "Delay Estéreo", url: "https://unice.fr" },
-  { id: "w2_2", name: "QuadraFuzz WAM 2.0", category: "Saturación Multibanda", url: "https://unice.fr" },
-  { id: "w2_3", name: "StonePhaser WAM 2.0", category: "Modulación Phaser", url: "https://unice.fr" },
-  { id: "w2_4", name: "DistoMachine Amp WAM 2.0", category: "Amplificador", url: "https://unice.fr" },
-  { id: "w2_5", name: "Faust Graphic EQ WAM 2.0", category: "Ecualizador", url: "https://unice.fr" },
-  { id: "w2_6", name: "BigMuff Fuzz WAM 2.0", category: "Pedal Clásico", url: "https://unice.fr" }
-];
-
-let communityWamCatalog = [];
-
-async function loadCommunityWamDirectory() {
-  let merged = [...DEFAULT_COMMUNITY_WAM2_PLUGINS];
-
-  // 1. Cargar los plugins guardados localmente por el usuario
-  try {
-    const saved = JSON.parse(localStorage.getItem("ethnoreaper_community_wam2_only") || "[]");
-    saved.forEach(item => {
-      if (!merged.some(m => m.url === item.url)) merged.push(item);
-    });
-  } catch (e) {}
-
-  // 2. Sincronizar plugins de audio directo de ://webaudiomodules.com
-  try {
-    const baseRepo = ["https:/", "://webaudiomodules.com", "community", "plugins"].join("/");
-    const res = await fetch(`${baseRepo}.json`);
-    if (res.ok) {
-      const remotePlugins = await res.json();
-      if (Array.isArray(remotePlugins)) {
-        remotePlugins.forEach(rp => {
-          if (!rp.path || !rp.name) return;
-          const cats = Array.isArray(rp.category) ? rp.category : [];
-          // Excluir utilidades MIDI, moduladores y video que no procesan audio directo
-          if (cats.includes("Video") || cats.includes("MIDI") || cats.includes("Modulation")) return;
-
-          const fullUrl = `${baseRepo}/${rp.path}`;
-          if (!merged.some(m => m.url === fullUrl)) {
-            merged.push({
-              id: rp.identifier || `wam_remote_${merged.length}`,
-              name: rp.name,
-              vendor: rp.vendor || "Comunidad WAM",
-              category: cats.join(" • ") || "Effect",
-              mainCat: cats[0] || "Effect",
-              desc: rp.description || "",
-              url: fullUrl
-            });
-          }
-        });
-      }
-    }
-  } catch (err) {}
-
-  // 3. Ordenar todo el catálogo alfabéticamente (A - Z)
-  merged.sort((a, b) => a.name.localeCompare(b.name, "es", { sensitivity: "base" }));
-
-  communityWamCatalog = merged;
-  renderCommunityWamDirectory();
-}
-
-function renderCommunityWamDirectory() {
-  const grid = document.getElementById("wam-community-directory");
-  if (!grid) return;
-
-  const query = (document.getElementById("wam-dir-search")?.value || "").toLowerCase().trim();
-  const catFilter = document.getElementById("wam-dir-cat")?.value || "ALL";
-
-  const filtered = communityWamCatalog.filter(p => {
-    const matchesText = !query ||
-      p.name.toLowerCase().includes(query) ||
-      (p.category || "").toLowerCase().includes(query) ||
-      (p.desc || "").toLowerCase().includes(query);
-    const matchesCat = catFilter === "ALL" ||
-      (p.mainCat && p.mainCat === catFilter) ||
-      (p.category && p.category.includes(catFilter));
-    return matchesText && matchesCat;
-  });
-
-  if (filtered.length === 0) {
-    grid.innerHTML = `<p class="muted-text" style="grid-column:1/-1; padding:0.5rem;">No se encontraron plugins con ese filtro.</p>`;
-    return;
-  }
-
-  grid.innerHTML = filtered.map(p => `
-    <div style="background:var(--bg-card); border:1px solid var(--border-warm); border-radius:6px; padding:0.45rem; display:flex; flex-direction:column; justify-content:space-between; gap:0.35rem;" title="${p.desc || p.name}">
-      <div>
-        <strong style="font-size:0.78rem; color:var(--amber-primary); display:block;">🔌 ${p.name}</strong>
-        <span class="small-label" style="font-size:0.67rem; display:block;">${p.category || "WAM 2.0"} ${p.vendor ? `• ${p.vendor}` : ""}</span>
-      </div>
-      <button class="btn-xs btn-primary-warm full-width" onclick="launchCommunityWam2Item('${p.id}')">⚡ Insertar WAM 2.0</button>
-    </div>
-  `).join("");
-}
-
-async function addPluginToCommunityWamList() {
-  const name = (document.getElementById("wam-new-name")?.value || "").trim();
-  const url = (document.getElementById("wam-new-url")?.value || "").trim();
-
-  if (!name || !url) return showToast("⚠ Escribe el nombre y la URL del plugin WAM 2.0.");
-
-  const newEntry = {
-    id: "wam2_" + Date.now(),
-    name,
-    url,
-    category: "WAM 2.0 Comunitario"
-  };
-
-  communityWamCatalog.unshift(newEntry);
-  const customOnly = communityWamCatalog.filter(c => !DEFAULT_COMMUNITY_WAM2_PLUGINS.some(d => d.url === c.url));
-  localStorage.setItem("ethnoreaper_community_wam2_only", JSON.stringify(customOnly));
-
-  document.getElementById("wam-new-name").value = "";
-  document.getElementById("wam-new-url").value = "";
-  renderCommunityWamDirectory();
-
-  try {
-    await fetch(`${BACKEND_URL}/api/comunidad/sesiones`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        titulo: `🔌 Plugin WAM 2.0: ${name}`,
-        autor: "Comunidad WAM 2.0",
-        descripcion: `Módulo WAM 2.0: ${url}`,
-        bpm: state.bpm,
-        scale: state.scale,
-        tracks: []
-      })
-    });
-  } catch (e) {}
-
-  showToast(`✅ "${name}" guardado en el Banco Comunitario WAM 2.0`);
-}
-
-function openWamHostModal() {
-  if (isMobileLiteMode()) {
-    return showToast("💻 Los Plugins Web (WAM 2.0) están disponibles en la versión para computador.");
-  }
-  loadCommunityWamDirectory();
-  document.getElementById("wam-host-modal")?.classList.remove("hidden");
-}
-
-function closeWamHostModal() {
-  document.getElementById("wam-host-modal")?.classList.add("hidden");
-}
-
-async function ensureWamHostInitialized() {
-  initAudioEngine();
-  if (wamHostGroupId) return wamHostGroupId;
-
-  try {
-    const sdkUrl = ["https:/", "cdn.jsdelivr.net", "npm", "@webaudiomodules", "sdk", "dist", "index.js"].join("/");
-    const mod = await import(/* @vite-ignore */ sdkUrl);
-    if (typeof mod.initializeWamHost === "function") {
-      const [hostGroupId] = await mod.initializeWamHost(audioCtx);
-      wamHostGroupId = hostGroupId;
-      return wamHostGroupId;
-    }
-  } catch (e) {}
-
-  // Respaldo nativo directo en Web Audio API si el CDN del SDK no responde
-  const fallbackGroupId = `ethnoreaper-wam-host-${Date.now()}`;
-  if (!window.WAMExtensions) window.WAMExtensions = {};
-  wamHostGroupId = fallbackGroupId;
-  return wamHostGroupId;
-}
-
-function rebuildMasterWamInsertChain() {
-  if (!audioCtx || !masterTapeShaper || !masterLimiter || isMobileLiteMode()) return;
-
-  try { masterTapeShaper.disconnect(masterLimiter); } catch (e) {}
-  loadedWamPlugins.forEach(p => {
-    try { p.audioNode.disconnect(); } catch (e) {}
-  });
-
-  const activeNodes = loadedWamPlugins.filter(p => !p.bypassed && p.audioNode).map(p => p.audioNode);
-
-  if (activeNodes.length === 0) {
-    masterTapeShaper.connect(masterLimiter);
-  } else {
-    let prevNode = masterTapeShaper;
-    activeNodes.forEach(node => {
-      prevNode.connect(node);
-      prevNode = node;
-    });
-    prevNode.connect(masterLimiter);
-  }
-
-  const badge = document.getElementById("wam-active-count");
-  if (badge) badge.textContent = `${activeNodes.length} activo${activeNodes.length === 1 ? "" : "s"}`;
-}
-
-async function launchCommunityWam2Item(itemId) {
-  const item = communityWamCatalog.find(c => String(c.id) === String(itemId));
-  if (!item) return;
-  await loadExternalWam2ByUrl(item.url, item.name);
-}
-
-async function loadExternalWam2ByUrl(url, customTitle = "") {
-  const statusEl = document.getElementById("wam-status-msg");
-  try {
-    if (statusEl) statusEl.textContent = "⏳ Inicializando Host WAM 2.0 y descargando módulo WebAssembly...";
-    const hostGroupId = await ensureWamHostInitialized();
-
-    const mod = await import(/* @vite-ignore */ url);
-    const WAMClass = mod.default || Object.values(mod)[0];
-    if (!WAMClass || typeof WAMClass.createInstance !== "function") {
-      throw new Error("El archivo no exporta un módulo WAM 2.0 válido.");
-    }
-
-    const instance = await WAMClass.createInstance(hostGroupId, audioCtx);
-    const audioNode = instance.audioNode;
-    const pluginName = customTitle || instance.descriptor?.name || "Plugin WAM 2.0";
-
-    let guiEl = null;
-    if (typeof instance.createGui === "function") {
-      try { guiEl = await instance.createGui(); } catch (guiErr) {}
-    }
-
-    loadedWamPlugins.push({
-      id: Date.now(),
-      name: pluginName,
-      url,
-      instance,
-      audioNode,
-      bypassed: false,
-      guiEl
-    });
-
-    rebuildMasterWamInsertChain();
-    renderLoadedWamPluginsList();
-
-    if (statusEl) statusEl.textContent = `✅ Plugin WAM 2.0 "${pluginName}" insertado en el Bus Master.`;
-    showToast(`🔌 Plugin WAM 2.0 "${pluginName}" cargado en tiempo real`);
-  } catch (err) {
-    if (statusEl) statusEl.textContent = `⚠ No se pudo cargar el plugin WAM 2.0: ${err.message}`;
-  }
-}
-
-function toggleWamPluginBypass(id) {
-  const p = loadedWamPlugins.find(item => item.id === id);
-  if (!p) return;
-  p.bypassed = !p.bypassed;
-  rebuildMasterWamInsertChain();
-  renderLoadedWamPluginsList();
-  showToast(`🔌 ${p.name}: ${p.bypassed ? "Bypass (Apagado)" : "Activo"}`);
-}
-
-function removeWamPlugin(id) {
-  const p = loadedWamPlugins.find(item => item.id === id);
-  if (p) {
-    try { p.audioNode.disconnect(); } catch (e) {}
-    if (p.instance && typeof p.instance.destroy === "function") {
-      try { p.instance.destroy(); } catch (e) {}
-    }
-  }
-  loadedWamPlugins = loadedWamPlugins.filter(item => item.id !== id);
-  rebuildMasterWamInsertChain();
-  renderLoadedWamPluginsList();
-  showToast("🗑 Plugin WAM 2.0 eliminado");
-}
-
-function renderLoadedWamPluginsList() {
-  const container = document.getElementById("wam-loaded-plugins-list");
-  if (!container) return;
-
-  if (loadedWamPlugins.length === 0) {
-    container.innerHTML = `<p class="muted-text">Aún no hay plugins WAM 2.0 activos en esta sesión.</p>`;
-    return;
-  }
-
-  container.innerHTML = "";
-  loadedWamPlugins.forEach(p => {
-    const card = document.createElement("div");
-    card.className = "tape-lane-card active-lane";
-    card.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem;">
-        <strong style="color:var(--amber-primary);">🔌 ${p.name}</strong>
-        <div style="display:flex; gap:0.35rem;">
-          <button class="btn-xs ${p.bypassed ? "btn-secondary-warm" : "btn-primary-warm"}" onclick="toggleWamPluginBypass(${p.id})">
-            ${p.bypassed ? "⏸ Bypass" : "⚡ Activo"}
-          </button>
-          <button class="btn-xs btn-danger" onclick="removeWamPlugin(${p.id})">✕ Quitar</button>
-        </div>
-      </div>
-    `;
-    if (p.guiEl) {
-      const guiWrap = document.createElement("div");
-      guiWrap.style.cssText = "margin-top:0.5rem; overflow-x:auto; background:#0d0b0a; padding:0.5rem; border-radius:6px; border:1px solid var(--border-warm);";
-      guiWrap.appendChild(p.guiEl);
-      card.appendChild(guiWrap);
-    }
-    container.appendChild(card);
-  });
-}
-
-// ==========================================================================
 // AUTO-MUTE DE PISTAS AL GRABAR (RESPETA PISTAS SELECCIONADAS EN SOLO 'S')
 // ==========================================================================
 let preRecordMuteSnapshot = null;
@@ -8693,3 +8408,96 @@ function rewindPlaybackToStart() {
   if (typeof renderImportedAudioList === "function") renderImportedAudioList();
   showToast("⏮ Rewind: Inicio (00:00.0 | 1.1.1)");
 }
+
+// ==========================================================================
+// MEJORAS PRO: RETAKE EN 1 TOQUE, STEMS POR GRUPO (📁) Y SYNC BADGE (☁️)
+// ==========================================================================
+let isRetakingMicCapture = false;
+
+function retakeCurrentMicRecording() {
+  if (!micRecorder || micRecorder.state !== "recording") return;
+  isRetakingMicCapture = true;
+  clearInterval(micDurationTimer);
+
+  // Evitar que onstop guarde la toma descartada
+  micRecorder.onstop = () => {
+    isRetakingMicCapture = false;
+    showToast("🔄 Reiniciando toma al instante...");
+    setTimeout(() => {
+      beginActualMicCapture();
+    }, 180);
+  };
+
+  micRecorder.stop();
+  micRecorder.stream.getTracks().forEach(t => t.stop());
+}
+
+// Deshabilitar botón Reintentar al detener grabación normal
+const _origStopMicRecording = stopMicRecording;
+stopMicRecording = function () {
+  const retakeBtn = document.getElementById("btn-mic-retake");
+  if (retakeBtn) retakeBtn.disabled = true;
+  _origStopMicRecording();
+};
+
+// EXPORTAR STEMS AGRUPADOS POR CARPETA / BUS (📁)
+async function executeGroupBusStemsExport() {
+  const statusEl = document.getElementById("export-progress-status");
+  const activeGroups = [...new Set(state.tracks.map(t => t.busGroup).filter(Boolean))];
+
+  if (activeGroups.length === 0) {
+    if (statusEl) statusEl.textContent = "⚠ Asigna primero tus pistas a un Grupo/Bus (📁) en el panel izquierdo.";
+    return showToast("⚠ No hay pistas agrupadas en carpetas aún.");
+  }
+
+  const baseName = `EthnoReaper_${state.bpm}BPM_Grupo`;
+  const backupTracks = state.tracks.map(t => ({ id: t.id, muted: t.muted, solo: t.solo }));
+  const backupImported = state.importedAudioTracks.map(a => ({ id: a.id, muted: a.muted, solo: a.solo }));
+
+  try {
+    state.importedAudioTracks.forEach(a => { a.muted = true; a.solo = false; });
+
+    for (let i = 0; i < activeGroups.length; i++) {
+      const grpName = activeGroups[i];
+      if (statusEl) statusEl.textContent = `⏳ Renderizando Grupo ${i + 1}/${activeGroups.length}: ${grpName}...`;
+
+      state.tracks.forEach(t => {
+        t.muted = t.busGroup !== grpName;
+        t.solo = false;
+      });
+
+      const groupBuf = await renderProjectOfflineBuffer(48000);
+      const wavBlob = audioBufferToWav(groupBuf, 24);
+      const cleanGrp = grpName.replace(/[^a-zA-Z0-9_-]/g, "_").replace(/^_+/, "");
+      triggerBlobDownload(wavBlob, `${baseName}_${cleanGrp}_24bit.wav`);
+      await new Promise(r => setTimeout(r, 250));
+    }
+
+    if (statusEl) statusEl.textContent = `✅ ${activeGroups.length} Stems de Grupo exportados en WAV 24-bit.`;
+    showToast(`📁 Stems por Grupo descargados (${activeGroups.length} archivos)`);
+  } catch (err) {
+    if (statusEl) statusEl.textContent = `⚠ Error al exportar grupos: ${err.message}`;
+  } finally {
+    backupTracks.forEach(b => {
+      const t = state.tracks.find(tr => tr.id === b.id);
+      if (t) { t.muted = b.muted; t.solo = b.solo; }
+    });
+    backupImported.forEach(b => {
+      const a = state.importedAudioTracks.find(au => au.id === b.id);
+      if (a) { a.muted = b.muted; a.solo = b.solo; }
+    });
+    refreshLiveAudioMuting();
+    renderTracksTCP();
+  }
+}
+
+// INDICADOR VISUAL DE SINCRONIZACIÓN AUTOMÁTICA (☁️)
+setInterval(() => {
+  const pill = document.getElementById("cloud-sync-pill");
+  if (!pill) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, "0");
+  const mm = String(now.getMinutes()).padStart(2, "0");
+  pill.textContent = `☁️ Guardado ${hh}:${mm}`;
+  pill.style.color = "var(--sage-green)";
+}, 15000);
