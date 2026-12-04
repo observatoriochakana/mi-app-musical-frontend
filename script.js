@@ -2692,9 +2692,10 @@ function renderMicClips() {
           ${isPlayingClip ? "⏸" : "▶"}
         </button>
         <button class="btn-xs btn-secondary-warm" onclick="stopMicClipPlayback(${c.id})" title="Detener e ir al inicio">⏹</button>
-                <button class="btn-xs btn-secondary-warm" onclick="recordAdditionalTakeForClip(${c.id})" title="Rec otra toma alternativa dentro de este mismo clip">+ Toma</button>
+        <button class="btn-xs btn-secondary-warm" onclick="recordAdditionalTakeForClip(${c.id})" title="Rec otra toma alternativa dentro de este mismo clip">+ Toma</button>
+        <button class="btn-xs btn-secondary-warm desktop-only-btn" onclick="openWaveEditorForTrack('mic', ${c.id})" title="Abrir Editor de Onda Pro (Sound Forge / Cool Edit)">🎛 Editor</button>
         <button class="btn-xs btn-secondary-warm" onclick="trimSilenceFromMicClip(${c.id})" title="Recortar silencios de inicio y fin">✂</button>
-             <button class="btn-xs btn-secondary-warm" onclick="applyVocalAutoTuneToMicClip(${c.id})" title="Aplicar Auto-Tune modificable a esta grabación de voz">🎯</button>
+        <button class="btn-xs btn-secondary-warm" onclick="applyVocalAutoTuneToMicClip(${c.id})" title="Aplicar Auto-Tune modificable a esta grabación de voz">🎯</button>
         <button class="btn-xs btn-primary-warm" onclick="promoteMicClipToTrack(${c.id})" title="Subir a la lista de pistas con volumen">+ Pista</button>
         <button class="btn-xs btn-secondary-warm" onclick="sendMicClipToCloudForPc(${c.id})" title="Enviar toma a tu computador vía Render">☁️</button>
         <button class="ms-btn ${c.muted ? "mute-on" : ""}" onclick="toggleMicClipMute(${c.id})" title="Mute (M)">M</button>
@@ -2978,6 +2979,7 @@ function renderImportedAudioList() {
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:135px; font-weight:600;" title="${item.name}">🎵 ${item.name}</span>
         <div style="display:flex; gap:0.25rem;">
+                  <button class="ms-btn desktop-only-btn" onclick="openWaveEditorForTrack('imported', ${item.id})" title="Abrir Editor de Onda Pro (Sound Forge / Cool Edit)">🎛</button>
                   <button class="ms-btn" onclick="applySmoothFadeInOut(${item.id})" title="Aplicar Fade In y Fade Out suave (50 ms)">📐</button>
                   <button class="ms-btn" onclick="duplicateTrackWideStereo(${item.id})" title="Efecto Estéreo Ancho: Pone original en L 0.6 y crea copia en R 0.6 + 15 ms">👯</button>
                   <button class="ms-btn" onclick="normalizeSingleImportedTrack(${item.id})" title="Normalizar volumen óptimo de esta pista (REAPER Normalize)">📏</button>
@@ -8810,3 +8812,381 @@ function createBlankNewProject() {
   showToast("📄 Nuevo Proyecto vacío creado y listo para grabar");
 }
 
+// ==========================================================================
+// EDITOR DE ONDA PRO ESTILO SOUND FORGE / COOL EDIT + AUTO-PANEO (SOLO PC)
+// ==========================================================================
+let waveEdState = {
+  sourceType: null, // 'imported' | 'mic'
+  itemId: null,
+  buffer: null,
+  undoStack: [],
+  selStartRatio: 0,
+  selEndRatio: 1,
+  isDragging: false,
+  previewSource: null
+};
+
+async function openWaveEditorForTrack(sourceType, itemId) {
+  if (isMobileLiteMode()) {
+    return showToast("💻 El Editor de Onda Pro está disponible en la versión para computador.");
+  }
+
+  const list = sourceType === "mic" ? state.micClips : state.importedAudioTracks;
+  const item = list.find(x => x.id === itemId);
+  if (!item || !item.arrayBuffer) return showToast("⚠ Audio no disponible para editar.");
+
+  try {
+    initAudioEngine();
+    const decoded = await audioCtx.decodeAudioData(item.arrayBuffer.slice(0));
+
+    // Asegurar buffer estéreo (2 canales) para soportar Auto-Paneo completo
+    const stereoBuf = audioCtx.createBuffer(2, decoded.length, decoded.sampleRate);
+    const ch0 = decoded.getChannelData(0);
+    const ch1 = decoded.numberOfChannels > 1 ? decoded.getChannelData(1) : ch0;
+    stereoBuf.getChannelData(0).set(ch0);
+    stereoBuf.getChannelData(1).set(ch1);
+
+    waveEdState = {
+      sourceType,
+      itemId,
+      buffer: stereoBuf,
+      undoStack: [],
+      selStartRatio: 0,
+      selEndRatio: 1,
+      isDragging: false,
+      previewSource: null
+    };
+
+    const titleEl = document.getElementById("wave-editor-title");
+    if (titleEl) titleEl.textContent = `🎛 Editor de Onda Pro: ${item.name}`;
+    document.getElementById("wave-editor-zoom").value = "1";
+    document.getElementById("wave-editor-modal")?.classList.remove("hidden");
+
+    bindWaveEditorCanvasEvents();
+    renderWaveEditorCanvas();
+  } catch (e) {
+    showToast("⚠ No se pudo abrir el editor para este archivo.");
+  }
+}
+
+function closeWaveEditorModal() {
+  stopWaveEditorPlayback();
+  waveEdState.buffer = null;
+  waveEdState.undoStack = [];
+  document.getElementById("wave-editor-modal")?.classList.add("hidden");
+}
+
+function bindWaveEditorCanvasEvents() {
+  const canvas = document.getElementById("wave-editor-canvas");
+  if (!canvas || canvas._bound) return;
+  canvas._bound = true;
+
+  const getRatioFromEvent = (e) => {
+    const rect = canvas.getBoundingClientRect();
+    return Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+  };
+
+  canvas.addEventListener("pointerdown", (e) => {
+    waveEdState.isDragging = true;
+    const r = getRatioFromEvent(e);
+    waveEdState.selStartRatio = r;
+    waveEdState.selEndRatio = r;
+    renderWaveEditorCanvas();
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!waveEdState.isDragging) return;
+    waveEdState.selEndRatio = getRatioFromEvent(e);
+    renderWaveEditorCanvas();
+  });
+
+  window.addEventListener("pointerup", () => {
+    if (!waveEdState.isDragging) return;
+    waveEdState.isDragging = false;
+    if (Math.abs(waveEdState.selEndRatio - waveEdState.selStartRatio) < 0.005) {
+      waveEdState.selStartRatio = 0;
+      waveEdState.selEndRatio = 1;
+    }
+    renderWaveEditorCanvas();
+  });
+}
+
+function selectAllWaveEditor() {
+  waveEdState.selStartRatio = 0;
+  waveEdState.selEndRatio = 1;
+  renderWaveEditorCanvas();
+}
+
+function getNormalizedWaveSelectionSamples() {
+  const buf = waveEdState.buffer;
+  if (!buf) return { start: 0, end: 0 };
+  const r1 = Math.min(waveEdState.selStartRatio, waveEdState.selEndRatio);
+  const r2 = Math.max(waveEdState.selStartRatio, waveEdState.selEndRatio);
+  const start = Math.floor(r1 * buf.length);
+  const end = Math.max(start + 1, Math.floor(r2 * buf.length));
+  return { start, end };
+}
+
+function renderWaveEditorCanvas() {
+  const canvas = document.getElementById("wave-editor-canvas");
+  const buf = waveEdState.buffer;
+  if (!canvas || !buf) return;
+
+  const zoom = Number(document.getElementById("wave-editor-zoom")?.value || 1);
+  canvas.width = Math.floor(860 * zoom);
+
+  const ctx = canvas.getContext("2d");
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.fillStyle = "#0a0807";
+  ctx.fillRect(0, 0, w, h);
+
+  // Dibujar zona seleccionada
+  const r1 = Math.min(waveEdState.selStartRatio, waveEdState.selEndRatio);
+  const r2 = Math.max(waveEdState.selStartRatio, waveEdState.selEndRatio);
+  ctx.fillStyle = "rgba(232, 141, 56, 0.22)";
+  ctx.fillRect(r1 * w, 0, Math.max(2, (r2 - r1) * w), h);
+
+  // Líneas centrales L y R
+  const chL = buf.getChannelData(0);
+  const chR = buf.getChannelData(1);
+  const step = Math.max(1, Math.floor(buf.length / w));
+
+  const drawChannelWave = (data, centerY, ampH, color) => {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = 0; x < w; x++) {
+      const idx = x * step;
+      let min = 1, max = -1;
+      for (let j = 0; j < step && (idx + j) < data.length; j += Math.max(1, Math.floor(step / 8))) {
+        const v = data[idx + j];
+        if (v < min) min = v;
+        if (v > max) max = v;
+      }
+      ctx.moveTo(x, centerY + min * ampH);
+      ctx.lineTo(x, centerY + max * ampH);
+    }
+    ctx.stroke();
+  };
+
+  drawChannelWave(chL, h * 0.27, h * 0.22, "#e88d38");
+  drawChannelWave(chR, h * 0.73, h * 0.22, "#8ee0aa");
+
+  // Actualizar estadísticas de tiempo y dBFS
+  const { start, end } = getNormalizedWaveSelectionSamples();
+  let peak = 0.00001;
+  for (let i = start; i < end; i += 4) {
+    const p = Math.max(Math.abs(chL[i]), Math.abs(chR[i]));
+    if (p > peak) peak = p;
+  }
+  const peakDb = (20 * Math.log10(peak)).toFixed(1);
+  const statsEl = document.getElementById("wave-editor-stats");
+  if (statsEl) {
+    statsEl.textContent = `${(start / buf.sampleRate).toFixed(2)}s → ${(end / buf.sampleRate).toFixed(2)}s | Pico: ${peakDb} dB`;
+  }
+}
+
+function playWaveEditorSelection(onlySelection = true) {
+  stopWaveEditorPlayback();
+  const buf = waveEdState.buffer;
+  if (!buf || !audioCtx) return;
+
+  const { start, end } = getNormalizedWaveSelectionSamples();
+  const startSec = onlySelection ? start / buf.sampleRate : 0;
+  const durSec = onlySelection ? Math.max(0.05, (end - start) / buf.sampleRate) : buf.duration;
+
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+  src.connect(audioCtx.destination);
+  src.start(0, startSec, durSec);
+  waveEdState.previewSource = src;
+}
+
+function stopWaveEditorPlayback() {
+  if (waveEdState.previewSource) {
+    try { waveEdState.previewSource.stop(); waveEdState.previewSource.disconnect(); } catch (e) {}
+    waveEdState.previewSource = null;
+  }
+}
+
+function cloneAudioBuffer(srcBuf) {
+  const copy = audioCtx.createBuffer(srcBuf.numberOfChannels, srcBuf.length, srcBuf.sampleRate);
+  for (let c = 0; c < srcBuf.numberOfChannels; c++) {
+    copy.getChannelData(c).set(srcBuf.getChannelData(c));
+  }
+  return copy;
+}
+
+function waveEditorUndo() {
+  if (waveEdState.undoStack.length === 0) return showToast("⚠ No hay cambios previos para deshacer.");
+  waveEdState.buffer = waveEdState.undoStack.pop();
+  renderWaveEditorCanvas();
+  showToast("↩ Edición deshecha");
+}
+
+async function applyWaveEditAction(action) {
+  const buf = waveEdState.buffer;
+  if (!buf) return;
+  stopWaveEditorPlayback();
+
+  // Guardar copia para Deshacer
+  waveEdState.undoStack.push(cloneAudioBuffer(buf));
+  if (waveEdState.undoStack.length > 10) waveEdState.undoStack.shift();
+
+  const { start, end } = getNormalizedWaveSelectionSamples();
+  const selLen = end - start;
+  const sr = buf.sampleRate;
+
+  if (action === "cut") {
+    const newLen = Math.max(Math.floor(sr * 0.05), buf.length - selLen);
+    const out = audioCtx.createBuffer(2, newLen, sr);
+    for (let c = 0; c < 2; c++) {
+      const src = buf.getChannelData(c);
+      const dst = out.getChannelData(c);
+      dst.set(src.subarray(0, start), 0);
+      if (end < src.length) dst.set(src.subarray(end), start);
+    }
+    waveEdState.buffer = out;
+    waveEdState.selStartRatio = 0;
+    waveEdState.selEndRatio = 1;
+    showToast("✂ Tramo cortado");
+  } else if (action === "silence") {
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = start; i < end; i++) d[i] = 0;
+    }
+    showToast("🔇 Tramo silenciado");
+  } else if (action === "fadein" || action === "fadeout") {
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = 0; i < selLen; i++) {
+        const g = action === "fadein" ? (i / selLen) : (1 - i / selLen);
+        d[start + i] *= g;
+      }
+    }
+    showToast(action === "fadein" ? "📐 Fade In aplicado" : "📐 Fade Out aplicado");
+  } else if (action === "gain_up" || action === "gain_down") {
+    const factor = action === "gain_up" ? 1.4125 : 0.7079; // +3 dB / -3 dB
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = start; i < end; i++) {
+        d[i] = Math.max(-0.98, Math.min(0.98, d[i] * factor));
+      }
+    }
+    showToast(action === "gain_up" ? "🔊 Ganancia +3 dB aplicada" : "🔉 Ganancia -3 dB aplicada");
+  } else if (action === "normalize_sel") {
+    let maxP = 0.001;
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = start; i < end; i++) {
+        if (Math.abs(d[i]) > maxP) maxP = Math.abs(d[i]);
+      }
+    }
+    const normGain = 0.92 / maxP;
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      for (let i = start; i < end; i++) d[i] *= normGain;
+    }
+    showToast("📏 Selección normalizada a -0.7 dBFS");
+  } else if (action === "reverse") {
+    for (let c = 0; c < 2; c++) {
+      const d = buf.getChannelData(c);
+      const sub = d.slice(start, end).reverse();
+      d.set(sub, start);
+    }
+    showToast("⏪ Audio invertido (Reverse)");
+  } else if (action === "dehum" || action === "deesser") {
+    const off = new OfflineAudioContext(2, buf.length, sr);
+    const src = off.createBufferSource();
+    src.buffer = buf;
+    const filter = off.createBiquadFilter();
+    if (action === "dehum") {
+      filter.type = "highpass";
+      filter.frequency.value = 85; // Limpia zumbido 50/60 Hz y golpes graves
+    } else {
+      filter.type = "peaking";
+      filter.frequency.value = 6800; // Atenúa sibilancias vocales
+      filter.Q.value = 2.5;
+      filter.gain.value = -7.5;
+    }
+    src.connect(filter);
+    filter.connect(off.destination);
+    src.start(0);
+    waveEdState.buffer = await off.startRendering();
+    showToast(action === "dehum" ? "🧹 Limpieza de ruido grave / 50Hz aplicada" : "🎙 De-Esser vocal aplicado");
+  } else if (action === "pitch_up" || action === "pitch_down") {
+    const ratio = action === "pitch_up" ? Math.pow(2, 1 / 12) : Math.pow(2, -1 / 12);
+    const newLen = Math.max(100, Math.floor(buf.length / ratio));
+    const off = new OfflineAudioContext(2, newLen, sr);
+    const src = off.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = ratio;
+    src.connect(off.destination);
+    src.start(0);
+    waveEdState.buffer = await off.startRendering();
+    showToast(action === "pitch_up" ? "⬆ Tono/Velocidad +1 semitono" : "⬇ Tono/Velocidad -1 semitono");
+  } else if (action === "autopan") {
+    const shape = document.getElementById("wave-autopan-shape")?.value || "sine";
+    const rateVal = document.getElementById("wave-autopan-rate")?.value || "0.5";
+    const freqHz = rateVal === "bpm" ? (state.bpm / 60) / 2 : Number(rateVal);
+
+    const chL = buf.getChannelData(0);
+    const chR = buf.getChannelData(1);
+
+    for (let i = start; i < end; i++) {
+      const t = (i - start) / sr;
+      const phase = (t * freqHz) % 1;
+      let panPos = 0; // -1 (Izquierda) a +1 (Derecha)
+
+      if (shape === "sine") {
+        panPos = Math.sin(2 * Math.PI * freqHz * t);
+      } else if (shape === "triangle") {
+        panPos = 4 * Math.abs(phase - 0.5) - 1;
+      } else {
+        panPos = phase < 0.5 ? -0.95 : 0.95; // Ping-Pong Rítmico
+      }
+
+      const monoMix = (chL[i] + chR[i]) * 0.5;
+      const angle = ((panPos + 1) / 2) * (Math.PI / 2); // Ley de paneo potencia constante
+      chL[i] = monoMix * Math.cos(angle) * 1.35;
+      chR[i] = monoMix * Math.sin(angle) * 1.35;
+    }
+    showToast("🔄 Auto-Paneo Estéreo aplicado a la selección");
+  }
+
+  renderWaveEditorCanvas();
+}
+
+async function saveWaveEditorChangesToTrack() {
+  const buf = waveEdState.buffer;
+  if (!buf) return;
+
+  const list = waveEdState.sourceType === "mic" ? state.micClips : state.importedAudioTracks;
+  const item = list.find(x => x.id === waveEdState.itemId);
+  if (!item) return;
+
+  const wavBlob = audioBufferToWav(buf, 16);
+  if (item.audioEl) item.audioEl.pause();
+  if (item.url) URL.revokeObjectURL(item.url);
+
+  item.url = URL.createObjectURL(wavBlob);
+  item.arrayBuffer = await wavBlob.arrayBuffer();
+  item.audioEl = new Audio(item.url);
+  item.audioEl.preload = "auto";
+  item.peaks = null;
+  item._pannerNode = null;
+  item._mediaSourceNode = null;
+
+  if (!item.name.includes("🎛")) item.name = `${item.name} 🎛`;
+
+  if (waveEdState.sourceType === "mic") {
+    item.audioEl.onended = () => renderMicClips();
+    renderMicClips();
+  } else {
+    renderImportedAudioList();
+  }
+
+  closeWaveEditorModal();
+  showToast(`✅ Cambios guardados en "${item.name}"`);
+}

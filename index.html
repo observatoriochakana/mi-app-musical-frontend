@@ -1208,6 +1208,98 @@
   </div>
 </div>
 
+<!-- MODAL EDITOR DE ONDA PRO ESTILO SOUND FORGE / COOL EDIT (SOLO PC) -->
+<div id="wave-editor-modal" class="modal-backdrop hidden desktop-only-btn" onclick="if(event.target===this) closeWaveEditorModal()">
+  <div class="modal-box" style="max-width: 920px; width: 95%; max-height: 92vh; overflow-y: auto; border: 2px solid var(--amber-primary);">
+    <div class="modal-header" style="border-bottom: 1px solid var(--border-warm); padding-bottom: 0.6rem;">
+      <div>
+        <span class="hero-pill">EDICIÓN QUIRÚRGICA DE AUDIO • ESTILO SOUND FORGE / COOL EDIT</span>
+        <h3 id="wave-editor-title" style="color:var(--amber-primary); margin-top:0.2rem;">🎛 Editor de Onda Pro</h3>
+      </div>
+      <div style="display:flex; gap:0.4rem; align-items:center;">
+        <button class="btn-xs btn-secondary-warm" onclick="waveEditorUndo()" title="Deshacer última edición">↩ Deshacer</button>
+        <button class="btn-primary-warm btn-xs" onclick="saveWaveEditorChangesToTrack()">💾 Aplicar a Pista</button>
+        <button class="btn-icon" onclick="closeWaveEditorModal()">✕</button>
+      </div>
+    </div>
+
+    <!-- BARRA DE TRANSPORTE, ZOOM Y LECTURA DE SELECCIÓN -->
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; background:var(--bg-deep); padding:0.5rem 0.7rem; border-radius:6px; border:1px solid var(--border-warm); margin-bottom:0.6rem;">
+      <div style="display:flex; gap:0.35rem; align-items:center;">
+        <button class="btn-xs btn-primary-warm" onclick="playWaveEditorSelection(true)">▶ Oír Selección</button>
+        <button class="btn-xs btn-secondary-warm" onclick="playWaveEditorSelection(false)">▶ Oír Todo</button>
+        <button class="btn-xs btn-danger" onclick="stopWaveEditorPlayback()">⏹ Stop</button>
+        <button class="btn-xs btn-secondary-warm" onclick="selectAllWaveEditor()">⬚ Todo</button>
+      </div>
+      <div style="display:flex; gap:0.5rem; align-items:center; font-size:0.76rem;">
+        <span>Zoom:
+          <select id="wave-editor-zoom" class="warm-select" style="padding:0.15rem 0.35rem; font-size:0.75rem;" onchange="renderWaveEditorCanvas()">
+            <option value="1">1x (Completo)</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+            <option value="8">8x (Detalle)</option>
+          </select>
+        </span>
+        <span id="wave-editor-stats" class="mono-badge" style="font-size:0.74rem;">0.00s → 0.00s | Pico: -0.0 dB</span>
+      </div>
+    </div>
+
+    <!-- LIENZO DE FORMA DE ONDA INTERACTIVO (ARRASTRAR PARA SELECCIONAR) -->
+    <div style="overflow-x:auto; background:#0a0807; border:1px solid var(--border-warm); border-radius:8px; padding:0.35rem; margin-bottom:0.7rem;">
+      <canvas id="wave-editor-canvas" width="860" height="190" style="display:block; cursor:crosshair; border-radius:4px;"></canvas>
+      <div class="small-label" style="margin-top:0.25rem; text-align:center;">💡 Haz clic y arrastra sobre la onda para seleccionar el tramo exacto a editar</div>
+    </div>
+
+    <!-- CAJA DE HERRAMIENTAS DE EDICIÓN QUIRÚRGICA -->
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap:0.65rem;">
+      <!-- Bloque 1: Edición Básica -->
+      <div class="fx-module">
+        <div class="fx-header"><span>✂️ Edición de Tiempo y Nivel</span></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.35rem;">
+          <button class="btn-xs btn-danger" onclick="applyWaveEditAction('cut')">✂ Cortar Selección</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('silence')">🔇 Silenciar Tramo</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('fadein')">📐 Fade In (Entrada)</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('fadeout')">📐 Fade Out (Salida)</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('gain_up')">🔊 Subir +3 dB</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('gain_down')">🔉 Bajar -3 dB</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('normalize_sel')">📏 Normalizar Tramo</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('reverse')">⏪ Reverse (Invertir)</button>
+        </div>
+      </div>
+
+      <!-- Bloque 2: Restauración y Tono -->
+      <div class="fx-module">
+        <div class="fx-header"><span>🧹 Restauración y Pitch / Velocidad</span></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:0.35rem;">
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('dehum')">🧹 Limpiar Ruido/Hum</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('deesser')">🎙 De-Esser Vocal</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('pitch_down')">⬇ Tono/Vel -1 st</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('pitch_up')">⬆ Tono/Vel +1 st</button>
+        </div>
+      </div>
+
+      <!-- Bloque 3: Auto-Paneo Completo -->
+      <div class="fx-module" style="border-color: var(--sage-green);">
+        <div class="fx-header"><span style="color:var(--sage-green);">🔄 Auto-Paneo Estéreo Completo</span></div>
+        <div style="display:flex; gap:0.35rem; align-items:center; font-size:0.75rem;">
+          <select id="wave-autopan-shape" class="warm-select" style="flex:1; padding:0.2rem 0.35rem; font-size:0.74rem;">
+            <option value="sine">🌊 Onda Suave (L ↔ R)</option>
+            <option value="triangle">📐 Triangular Lineal</option>
+            <option value="pingpong">🏓 Ping-Pong Rítmico</option>
+          </select>
+          <select id="wave-autopan-rate" class="warm-select" style="flex:1; padding:0.2rem 0.35rem; font-size:0.74rem;">
+            <option value="0.25">Lento (0.25 Hz)</option>
+            <option value="0.5" selected>Medio (0.5 Hz)</option>
+            <option value="1.5">Rápido (1.5 Hz)</option>
+            <option value="bpm">⏱ Sincronizado BPM</option>
+          </select>
+        </div>
+        <button class="btn-xs btn-primary-warm full-width mt-sm" onclick="applyWaveEditAction('autopan')">🔄 Aplicar Auto-Paneo a Selección</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 </body>
 
 </html>
