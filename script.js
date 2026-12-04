@@ -9126,6 +9126,70 @@ async function applyWaveEditAction(action) {
     src.start(0);
     waveEdState.buffer = await off.startRendering();
     showToast(action === "pitch_up" ? "⬆ Tono/Velocidad +1 semitono" : "⬇ Tono/Velocidad -1 semitono");
+    } else if (action === "compress_sel") {
+  // Compresor / Nivelador dinámico suave para emparejar voz o percusión
+  const threshold = 0.28;
+  const ratio = 3.2;
+  for (let c = 0; c < 2; c++) {
+    const d = buf.getChannelData(c);
+    for (let i = start; i < end; i++) {
+      const abs = Math.abs(d[i]);
+      if (abs > threshold) {
+        const over = abs - threshold;
+        const compressed = threshold + over / ratio;
+        d[i] = Math.sign(d[i]) * Math.min(0.95, compressed * 1.45);
+      } else {
+        d[i] = Math.max(-0.95, Math.min(0.95, d[i] * 1.35));
+      }
+    }
+  }
+  showToast("🗜 Compresor dinámico aplicado a la selección");
+} else if (action === "echo_sel" || action === "reverb_sel") {
+  // Aplicar cola de Eco o Reverb únicamente al tramo seleccionado
+  const tailSamples = Math.floor(sr * 1.4);
+  const sliceBuf = audioCtx.createBuffer(2, selLen + tailSamples, sr);
+  for (let c = 0; c < 2; c++) {
+    sliceBuf.getChannelData(c).set(buf.getChannelData(c).subarray(start, end), 0);
+  }
+  const off = new OfflineAudioContext(2, sliceBuf.length, sr);
+  const src = off.createBufferSource();
+  src.buffer = sliceBuf;
+  const dryG = off.createGain();
+  dryG.gain.value = 0.85;
+  const wetG = off.createGain();
+  wetG.gain.value = 0.55;
+
+  src.connect(dryG);
+  dryG.connect(off.destination);
+
+  if (action === "echo_sel") {
+    const del = off.createDelay(2.0);
+    del.delayTime.value = (60 / state.bpm) * 0.75;
+    const fb = off.createGain();
+    fb.gain.value = 0.42;
+    src.connect(del);
+    del.connect(fb);
+    fb.connect(del);
+    del.connect(wetG);
+  } else {
+    const conv = off.createConvolver();
+    conv.buffer = buildOfflineImpulse(off, 2.2, 2.0);
+    src.connect(conv);
+    conv.connect(wetG);
+  }
+  wetG.connect(off.destination);
+  src.start(0);
+
+  const fxRendered = await off.startRendering();
+  for (let c = 0; c < 2; c++) {
+    const mainD = buf.getChannelData(c);
+    const fxD = fxRendered.getChannelData(c);
+    for (let i = 0; i < fxD.length && (start + i) < mainD.length; i++) {
+      mainD[start + i] = i < selLen ? fxD[i] : Math.max(-0.98, Math.min(0.98, mainD[start + i] + fxD[i] * 0.7));
+    }
+  }
+  showToast(action === "echo_sel" ? "🏔 Eco impreso en el fragmento" : "🌊 Reverb impresa en el fragmento");
+
   } else if (action === "autopan") {
     const shape = document.getElementById("wave-autopan-shape")?.value || "sine";
     const rateVal = document.getElementById("wave-autopan-rate")?.value || "0.5";
@@ -9189,4 +9253,114 @@ async function saveWaveEditorChangesToTrack() {
 
   closeWaveEditorModal();
   showToast(`✅ Cambios guardados en "${item.name}"`);
+}
+
+// ==========================================================================
+// HERRAMIENTAS PRO ADICIONALES: COPIAR/PEGAR ONDA, DUCKING (🦆) Y ACORDES (🎹)
+// ==========================================================================
+let waveEditorClipboardBuf = null;
+
+function waveEditorCopySelection() {
+  const buf = waveEdState.buffer;
+  if (!buf) return;
+  const { start, end } = getNormalizedWaveSelectionSamples();
+  const len = Math.max(1, end - start);
+  const clip = audioCtx.createBuffer(2, len, buf.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    clip.getChannelData(c).set(buf.getChannelData(c).subarray(start, end), 0);
+  }
+  waveEditorClipboardBuf = clip;
+  showToast(`📋 Tramo copiado (${(len / buf.sampleRate).toFixed(2)}s)`);
+}
+
+function waveEditorPasteAtEnd() {
+  const buf = waveEdState.buffer;
+  if (!buf || !waveEditorClipboardBuf) {
+    return showToast("⚠ Primero selecciona un tramo y pulsa 📋 Copiar Tramo.");
+  }
+  waveEdState.undoStack.push(cloneAudioBuffer(buf));
+  const newLen = buf.length + waveEditorClipboardBuf.length;
+  const combined = audioCtx.createBuffer(2, newLen, buf.sampleRate);
+
+  for (let c = 0; c < 2; c++) {
+    const dst = combined.getChannelData(c);
+    dst.set(buf.getChannelData(c), 0);
+    dst.set(waveEditorClipboardBuf.getChannelData(c), buf.length);
+  }
+
+  waveEdState.buffer = combined;
+  waveEdState.selStartRatio = buf.length / newLen;
+  waveEdState.selEndRatio = 1;
+  renderWaveEditorCanvas();
+  showToast("📌 Tramo pegado al final de la onda");
+}
+
+// SIDECHAIN / DUCKING AUTOMÁTICO (🦆) ENTRE PERCUSIÓN/VOZ Y BORDONES
+let isSidechainDuckingOn = false;
+
+function toggleSidechainDucking() {
+  isSidechainDuckingOn = !isSidechainDuckingOn;
+  const btn = document.getElementById("btn-sidechain-ducking");
+  if (btn) {
+    btn.classList.toggle("active-loop", isSidechainDuckingOn);
+    btn.textContent = isSidechainDuckingOn ? "🦆 Ducking: ON" : "🦆 Ducking: OFF";
+  }
+  showToast(isSidechainDuckingOn
+    ? "🦆 Sidechain Ducking ON: Los bordones ceden espacio automáticamente en cada golpe rítmico"
+    : "🦆 Sidechain Ducking OFF");
+}
+
+setInterval(() => {
+  if (!isSidechainDuckingOn || !state.isPlaying || isMobileLiteMode()) return;
+  const isBeatHit = (state.currentStep % 4 === 0);
+  state.tracks.forEach(tr => {
+    const isDrone = Boolean(tr.droneSourceConfig) || tr.name.includes("Bordón");
+    if (isDrone) {
+      if (tr._baseDuckVol === undefined) tr._baseDuckVol = tr.volume;
+      tr.volume = isBeatHit ? tr._baseDuckVol * 0.45 : tr._baseDuckVol;
+    }
+  });
+}, 60);
+
+// GENERADOR DE ACORDES Y ARMONÍAS ÉTNICAS (🎹)
+function openEthnicChordGeneratorPrompt() {
+  const prog = prompt(
+    `🎹 Generador de Acordes y Armonías (${state.scale})\n` +
+    `Elige una progresión para crear una pista de acompañamiento:\n` +
+    `1 = Trance Ancestral (I - I - bVII - I)\n` +
+    `2 = Viaje Andino (I - bIII - IV - I)\n` +
+    `3 = Cadencia Mística (I - IV - V - I)`,
+    "1"
+  );
+  if (!prog) return;
+
+  pushUndoState();
+  const scaleObj = SCALES_MAP[state.scale] || SCALES_MAP["Pentatónica Menor"];
+  const intervals = Array.from(scaleObj.intervals).sort((a, b) => a - b);
+  if (intervals.length < 3) intervals.push(0, 3, 7);
+
+  const track = addNewTrack(8); // Charango por defecto (editable)
+  track.name = `🎹 Armonía (${state.scale})`;
+  track.volume = 0.62;
+
+  const rootMidi = 48; // C3
+  const degMap = prog === "2" ? [0, 1, 2, 0] : prog === "3" ? [0, 2, 3, 0] : [0, 0, intervals.length - 1, 0];
+
+  degMap.forEach((degIdx, barIdx) => {
+    const baseNote = rootMidi + (intervals[degIdx % intervals.length] || 0);
+    const fifthNote = baseNote + 7;
+    const octNote = baseNote + 12;
+    const barStart = barIdx * 16;
+
+    for (let s = 0; s < 16; s += 4) {
+      track.notes.push({ midi: baseNote, step: barStart + s, len: 3, vel: 0.78 });
+      track.notes.push({ midi: fifthNote, step: barStart + s + 1, len: 2, vel: 0.68 });
+      track.notes.push({ midi: octNote, step: barStart + s + 2, len: 2, vel: 0.72 });
+    }
+  });
+
+  updateTotalStepsFromLongestTrack();
+  renderTracksTCP();
+  renderPianoRoll();
+  showToast(`🎹 Pista de Acordes "${track.name}" generada (puedes cambiar su instrumento libremente)`);
 }

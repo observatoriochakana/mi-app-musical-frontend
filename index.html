@@ -252,7 +252,8 @@
         <div class="panel-header">
           <h4>🎛 Pistas (TCP)</h4>
           <button class="btn-primary-warm btn-xs" onclick="addNewTrack()">+ Pista</button>
-          <button class="btn-secondary-warm btn-xs" onclick="autoBalanceStudioMix()" title="Equilibrar volúmenes automáticamente (Voz al frente, Bordón suave, Percusión firme)">⚖️ Auto-Balance</button>
+          <button class="btn-secondary-warm btn-xs" onclick="autoBalanceStudioMix()" title="Equilibrar volúmenes automáticamente (Voz al frente, Bordón suave, Percusión firme)">⚖️ Auto-Balance</button><button class="btn-secondary-warm btn-xs desktop-only-btn" onclick="openEthnicChordGeneratorPrompt()" title="Crear pista de acompañamiento armónico en la escala activa">🎹 Acordes Étnicos</button>
+          <button id="btn-sidechain-ducking" class="btn-secondary-warm btn-xs desktop-only-btn" onclick="toggleSidechainDucking()" title="Baja suavemente el volumen de los bordones cuando suena la voz o percusión">🦆 Ducking: OFF</button>
         </div>
 
         <div style="display:flex; gap:0.3rem; align-items:center; margin-bottom:0.45rem; flex-wrap:wrap;">
@@ -1264,6 +1265,11 @@
           <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('gain_down')">🔉 Bajar -3 dB</button>
           <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('normalize_sel')">📏 Normalizar Tramo</button>
           <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('reverse')">⏪ Reverse (Invertir)</button>
+          <button class="btn-xs btn-secondary-warm" onclick="waveEditorCopySelection()">📋 Copiar Tramo</button>
+          <button class="btn-xs btn-secondary-warm" onclick="waveEditorPasteAtEnd()">📌 Pegar al Final</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('compress_sel')">🗜 Compresor Dinámico</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('echo_sel')">🏔 Eco en Tramo</button>
+          <button class="btn-xs btn-secondary-warm" onclick="applyWaveEditAction('reverb_sel')">🌊 Reverb en Tramo</button>
         </div>
       </div>
 
