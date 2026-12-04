@@ -2466,8 +2466,9 @@ try {
       const takeName = `${currentMicTakePrefix} - Toma #${takeNum}`;
 
       state.micClips.push({
-        id: Date.now(),
+       id: Date.now(),
         name: takeName,
+        qualityBadge: clipBadge,
         url,
         arrayBuffer: finalArrBuf,
         audioEl,
@@ -2995,6 +2996,18 @@ function renderImportedAudioList() {
             style="width:46px; padding:0.1rem 0.2rem; font-size:0.68rem; background:var(--bg-deep); color:var(--text-main); border:1px solid var(--border-warm); border-radius:3px;" />
         </label>
       </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:0.4rem; font-size:0.7rem; color:var(--text-muted);">
+        <span>Pan:</span>
+        <input type="range" min="-1" max="1" step="0.1" value="${item.pan || 0}"
+          oninput="setImportedAudioPan(${item.id}, this.value)"
+          ondblclick="this.value=0; setImportedAudioPan(${item.id}, 0);"
+          style="flex:1; accent-color:var(--sage-green);" title="Paneo Estéreo (Doble clic: Centro)" />
+        <span id="imp-pan-label-${item.id}" class="mono-badge" style="min-width:44px; text-align:right; font-size:0.68rem;">
+          ${(item.pan || 0) === 0 ? "Centro" : ((item.pan || 0) < 0 ? `L ${Math.abs(item.pan)}` : `R ${item.pan}`)}
+        </span>
+      </div>
+
     </div>`;
   }).join("");
 
@@ -3332,8 +3345,11 @@ async function renderProjectOfflineBuffer(targetSampleRate = 44100) {
       const g = offlineCtx.createGain();
       src.buffer = decodedImp;
       g.gain.value = item.volume;
-      src.connect(g);
-      g.connect(limiter);
+   const panNode = offlineCtx.createStereoPanner();
+   panNode.pan.value = item.pan || 0;
+   src.connect(g);
+   g.connect(panNode);
+   panNode.connect(limiter);
       const offsetSec = (item.offsetMs || 0) / 1000;
       if (offsetSec >= 0) {
         src.start(offsetSec);
@@ -8501,3 +8517,40 @@ setInterval(() => {
   pill.textContent = `☁️ Guardado ${hh}:${mm}`;
   pill.style.color = "var(--sage-green)";
 }, 15000);
+
+// ==========================================================================
+// PANEO ESTÉREO EN PISTAS DE AUDIO IMPORTADAS (L / CENTRO / R)
+// ==========================================================================
+function ensureImportedAudioPanner(item) {
+  if (!item || !item.audioEl) return null;
+  initAudioEngine();
+  if (!item._pannerNode) {
+    try {
+      const srcNode = audioCtx.createMediaElementSource(item.audioEl);
+      const panNode = audioCtx.createStereoPanner();
+      panNode.pan.value = item.pan || 0;
+      srcNode.connect(panNode);
+      panNode.connect(autoWahFilter || masterGain || audioCtx.destination);
+      item._mediaSourceNode = srcNode;
+      item._pannerNode = panNode;
+    } catch (e) {}
+  }
+  return item._pannerNode || null;
+}
+
+function setImportedAudioPan(id, val) {
+  const item = state.importedAudioTracks.find(a => a.id === id);
+  if (!item) return;
+  const panVal = Number(val) || 0;
+  item.pan = panVal;
+
+  const panner = ensureImportedAudioPanner(item);
+  if (panner && audioCtx) {
+    panner.pan.setTargetAtTime(panVal, audioCtx.currentTime, 0.02);
+  }
+
+  const lbl = document.getElementById(`imp-pan-label-${id}`);
+  if (lbl) {
+    lbl.textContent = panVal === 0 ? "Centro" : (panVal < 0 ? `L ${Math.abs(panVal)}` : `R ${panVal}`);
+  }
+}
