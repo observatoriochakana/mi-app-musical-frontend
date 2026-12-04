@@ -1537,6 +1537,8 @@ function updateTrackTransform(trackId, prop, value) {
 }
 
 function renderPianoRoll() {
+    const container = document.getElementById("multitrack-lane-container");
+
     if (!Array.isArray(state.tracks) || state.tracks.length === 0) {
     if (container) {
       container.innerHTML = `<div style="padding:2rem; text-align:center; color:var(--text-muted);">
@@ -1547,7 +1549,6 @@ function renderPianoRoll() {
     return;
   }
 
-  const container = document.getElementById("multitrack-lane-container");
   if (!container) return;
 
   if (state.tracks.length === 0) {
@@ -8745,3 +8746,67 @@ function stopLiveVocalReverbMonitor() {
     liveMonitorGain = null;
   }
 }
+
+// ==========================================================================
+// NUEVO PROYECTO VACÍO (CON ADVERTENCIA OBLIGATORIA ANTES DE BORRAR TODO)
+// ==========================================================================
+function createBlankNewProject() {
+  const confirmed = confirm(
+    "⚠️ ADVERTENCIA — NUEVO PROYECTO VACÍO\n\n" +
+    "¿Deseas continuar? Esto borrará todo el trabajo actual del estudio (pistas, grabaciones de micrófono, audios importados, bordones y ajustes de efectos) que no hayas guardado.\n\n" +
+    "Pulsa Aceptar para limpiar todo o Cancelar para volver a tu sesión."
+  );
+
+  if (!confirmed) return;
+
+  stopTransport();
+
+  // 1. Apagar bordones activos
+  if (Array.isArray(droneVoicesList)) {
+    droneVoicesList.forEach(d => stopDroneVoiceEngine(d.id));
+    renderDroneVoicesConsole();
+  }
+
+  // 2. Limpiar pistas, clips de micrófono y audios importados
+  state.tracks = [];
+  state.activeTrackId = null;
+
+  state.micClips.forEach(c => {
+    if (c.audioEl) c.audioEl.pause();
+    if (c.url) URL.revokeObjectURL(c.url);
+  });
+  state.micClips = [];
+
+  state.importedAudioTracks.forEach(a => {
+    if (a.audioEl) a.audioEl.pause();
+    if (a.url) URL.revokeObjectURL(a.url);
+  });
+  state.importedAudioTracks = [];
+
+  // 3. Restablecer parámetros base y efectos a limpio
+  updateBpm(105);
+  state.timeSignature = "4/4";
+  state.swing = 0;
+  if (document.getElementById("swing-input")) document.getElementById("swing-input").value = 0;
+  if (document.getElementById("scale-select")) {
+    document.getElementById("scale-select").value = "Cromática";
+    updateScale("Cromática");
+  }
+  if (document.getElementById("tuning-select")) {
+    document.getElementById("tuning-select").value = "440";
+    updateBaseTuning(440);
+  }
+  if (typeof applyMasterChainPreset === "function") {
+    applyMasterChainPreset("reset");
+  }
+
+  // 4. Borrar autoguardado anterior para que no vuelva a ofrecer restaurarlo
+  localStorage.removeItem("ethnoreaper_autosave_session");
+
+  renderTracksTCP();
+  renderPianoRoll();
+  renderMicClips();
+  renderImportedAudioList();
+  showToast("📄 Nuevo Proyecto vacío creado y listo para grabar");
+}
+
