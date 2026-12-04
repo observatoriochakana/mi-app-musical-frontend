@@ -1219,3 +1219,22 @@ body.stage-performance-mode .daw-workspace {
     box-sizing: border-box !important;
   }
 }
+
+/* ==========================================================================
+   BOTONES REW, PLAY, STOP Y LOOP VISIBLES Y ALINEADOS EN TELÉFONO
+   ========================================================================== */
+@media (max-width: 768px) {
+  #btn-rewind,
+  #btn-play-pause,
+  #btn-stop,
+  #btn-loop-toggle {
+    display: flex !important;
+  }
+
+  /* Ocultar en teléfono los botones de transporte exclusivos de PC */
+  #btn-record-midi,
+  #btn-master-tape-rec,
+  #btn-metronome-toggle {
+    display: none !important;
+  }
+}

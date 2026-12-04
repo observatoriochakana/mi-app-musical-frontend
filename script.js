@@ -8654,3 +8654,30 @@ function restoreTracksMuteAfterMicRecord() {
   renderImportedAudioList();
   renderMicClips();
 }
+
+// ==========================================================================
+// REWIND (⏮ REW): VOLVER AL INICIO (00:00.0 | 1.1.1) EN PC Y TELÉFONO
+// ==========================================================================
+function rewindPlaybackToStart() {
+  state.currentStep = 0;
+  updateTimecodeUI();
+
+  // Reiniciar al segundo 0 todas las pistas de audio importadas y tomas de micrófono
+  state.importedAudioTracks.forEach(item => {
+    if (item.audioEl) {
+      item.audioEl.currentTime = 0;
+      if (state.isPlaying) item.audioEl.play().catch(() => {});
+    }
+  });
+
+  state.micClips.forEach(clip => {
+    if (clip.audioEl) {
+      clip.audioEl.currentTime = 0;
+      if (state.isPlaying) clip.audioEl.play().catch(() => {});
+    }
+  });
+
+  if (typeof renderPianoRoll === "function") renderPianoRoll();
+  if (typeof renderImportedAudioList === "function") renderImportedAudioList();
+  showToast("⏮ Rewind: Inicio (00:00.0 | 1.1.1)");
+}
