@@ -1,18 +1,32 @@
 {
-  "name": "EthnoReaper Studio — DAW & Tiny Desk",
+  "id": "/",
+  "name": "EthnoReaper Studio",
   "short_name": "EthnoReaper",
-  "description": "Estación de trabajo ultraliviana de instrumentos étnicos, microtonalidad y producción Tiny Desk.",
+  "description": "Estudio Musical Orgánico, Microtonalidad y Grabadora Portátil",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#14110f",
   "theme_color": "#e88d38",
   "orientation": "any",
   "icons": [
     {
-      "src": "/logo-ethnoreaper.jpg",
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/jpeg"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
-
 }
