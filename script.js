@@ -3796,6 +3796,9 @@ function updateTimeSignature(val) {
   showToast(`🥁 Compás activo: ${state.timeSignature}`);
 }
 function renderCatalog() {
+  const searchEl = document.getElementById("catalog-search");
+if (searchEl && searchEl.value.includes("@")) searchEl.value = "";
+
 const countEl = document.getElementById("hero-inst-count");
 if (countEl) countEl.textContent = state.catalog.instrumentos.length;
 
