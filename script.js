@@ -2397,6 +2397,7 @@ async function beginActualMicCapture() {
   if (quickBtn) quickBtn.disabled = true;
 
   try {
+    applyAutoMuteBeforeMicRecord();
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     micRecorder = new MediaRecorder(stream);
     micChunks = [];
@@ -2536,6 +2537,7 @@ function stopMicRecording() {
   pauseImportedAudios();
   document.getElementById("btn-mic-rec").disabled = false;
   document.getElementById("btn-mic-stop").disabled = true;
+  restoreTracksMuteAfterMicRecord();
 }
 
 function toggleMicClipPlayPause(id) {
@@ -8559,4 +8561,63 @@ function renderLoadedWamPluginsList() {
     }
     container.appendChild(card);
   });
+}
+
+// ==========================================================================
+// AUTO-MUTE DE PISTAS AL GRABAR (RESPETA PISTAS SELECCIONADAS EN SOLO 'S')
+// ==========================================================================
+let preRecordMuteSnapshot = null;
+
+function applyAutoMuteBeforeMicRecord() {
+  preRecordMuteSnapshot = {
+    tracks: state.tracks.map(t => ({ id: t.id, muted: t.muted })),
+    imported: state.importedAudioTracks.map(a => ({ id: a.id, muted: a.muted })),
+    clips: state.micClips.map(c => ({ id: c.id, muted: c.muted }))
+  };
+
+  // Verificar si el usuario seleccionó una o varias pistas (marcadas en Solo 'S')
+  const anyUserSelected =
+    state.tracks.some(t => t.solo) ||
+    state.importedAudioTracks.some(a => a.solo) ||
+    state.micClips.some(c => c.solo);
+
+  if (anyUserSelected) {
+    // Dejar activas únicamente las pistas seleccionadas por el usuario
+    state.tracks.forEach(t => { t.muted = !t.solo; });
+    state.importedAudioTracks.forEach(a => { a.muted = !a.solo; });
+    state.micClips.forEach(c => { c.muted = !c.solo; });
+  } else {
+    // Mutear automáticamente todas las pistas mientras se graba
+    state.tracks.forEach(t => { t.muted = true; });
+    state.importedAudioTracks.forEach(a => { a.muted = true; });
+    state.micClips.forEach(c => { c.muted = true; });
+  }
+
+  refreshLiveAudioMuting();
+  renderTracksTCP();
+  renderImportedAudioList();
+  renderMicClips();
+}
+
+function restoreTracksMuteAfterMicRecord() {
+  if (!preRecordMuteSnapshot) return;
+
+  preRecordMuteSnapshot.tracks.forEach(saved => {
+    const tr = state.tracks.find(t => t.id === saved.id);
+    if (tr) tr.muted = saved.muted;
+  });
+  preRecordMuteSnapshot.imported.forEach(saved => {
+    const imp = state.importedAudioTracks.find(a => a.id === saved.id);
+    if (imp) imp.muted = saved.muted;
+  });
+  preRecordMuteSnapshot.clips.forEach(saved => {
+    const cl = state.micClips.find(c => c.id === saved.id);
+    if (cl) cl.muted = saved.muted;
+  });
+
+  preRecordMuteSnapshot = null;
+  refreshLiveAudioMuting();
+  renderTracksTCP();
+  renderImportedAudioList();
+  renderMicClips();
 }
