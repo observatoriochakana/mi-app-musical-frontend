@@ -1312,7 +1312,15 @@ body.stage-performance-mode .daw-workspace {
     width: 100% !important;
   }
 
-  .tracks-panel .panel-header h3 {
+   /* 1. Pistas (TCP): Título arriba (100% ancho) y 2 botones por fila (2x2) debajo */
+  .tracks-panel .panel-header {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 0.3rem !important;
+    width: 100% !important;
+  }
+
+  .tracks-panel .panel-header > :first-child {
     grid-column: 1 / -1 !important;
     width: 100% !important;
     margin-bottom: 0.15rem !important;
