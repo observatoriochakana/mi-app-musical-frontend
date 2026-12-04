@@ -2198,6 +2198,7 @@ function stopMicPreviewMeter() {
 function startMicRecording() {
   const modal = document.getElementById("mic-setup-modal");
   if (modal) {
+    renderMicSetupTracksChecklist();
     modal.classList.remove("hidden");
     checkDeviceMemoryForRecording();
     startMicPreviewMeter();
@@ -8568,6 +8569,30 @@ function renderLoadedWamPluginsList() {
 // ==========================================================================
 let preRecordMuteSnapshot = null;
 
+function renderMicSetupTracksChecklist() {
+  const container = document.getElementById("mic-setup-tracks-checklist");
+  const box = document.getElementById("mic-setup-tracks-selector-box");
+  if (!container || !box) return;
+
+  const items = [];
+  state.tracks.forEach(t => items.push({ type: "track", id: t.id, label: `🎹 ${t.name}`, preChecked: Boolean(t.solo) }));
+  state.importedAudioTracks.forEach(a => items.push({ type: "imported", id: a.id, label: `🎵 ${a.name}`, preChecked: Boolean(a.solo) }));
+  state.micClips.forEach(c => items.push({ type: "clip", id: c.id, label: `🎤 ${c.name}`, preChecked: Boolean(c.solo) }));
+
+  if (items.length === 0) {
+    box.classList.add("hidden");
+    return;
+  }
+
+  box.classList.remove("hidden");
+  container.innerHTML = items.map(it => `
+    <label class="checkbox-inline" style="font-size:0.8rem; cursor:pointer;">
+      <input type="checkbox" class="mic-monitor-track-cb" data-type="${it.type}" data-id="${it.id}" ${it.preChecked ? "checked" : ""} />
+      <span>${it.label}</span>
+    </label>
+  `).join("");
+}
+
 function applyAutoMuteBeforeMicRecord() {
   preRecordMuteSnapshot = {
     tracks: state.tracks.map(t => ({ id: t.id, muted: t.muted })),
@@ -8575,22 +8600,30 @@ function applyAutoMuteBeforeMicRecord() {
     clips: state.micClips.map(c => ({ id: c.id, muted: c.muted }))
   };
 
-  // Verificar si el usuario seleccionó una o varias pistas (marcadas en Solo 'S')
-  const anyUserSelected =
-    state.tracks.some(t => t.solo) ||
-    state.importedAudioTracks.some(a => a.solo) ||
-    state.micClips.some(c => c.solo);
+  // Leer qué pistas marcó el usuario en la ventana Configurar Toma Acústica
+  const checkedBoxes = Array.from(document.querySelectorAll(".mic-monitor-track-cb:checked"));
 
-  if (anyUserSelected) {
-    // Dejar activas únicamente las pistas seleccionadas por el usuario
-    state.tracks.forEach(t => { t.muted = !t.solo; });
-    state.importedAudioTracks.forEach(a => { a.muted = !a.solo; });
-    state.micClips.forEach(c => { c.muted = !c.solo; });
+  if (checkedBoxes.length > 0) {
+    const allowedSet = new Set(checkedBoxes.map(cb => `${cb.dataset.type}:${cb.dataset.id}`));
+    state.tracks.forEach(t => { t.muted = !allowedSet.has(`track:${t.id}`); });
+    state.importedAudioTracks.forEach(a => { a.muted = !allowedSet.has(`imported:${a.id}`); });
+    state.micClips.forEach(c => { c.muted = !allowedSet.has(`clip:${c.id}`); });
   } else {
-    // Mutear automáticamente todas las pistas mientras se graba
-    state.tracks.forEach(t => { t.muted = true; });
-    state.importedAudioTracks.forEach(a => { a.muted = true; });
-    state.micClips.forEach(c => { c.muted = true; });
+    // Si no marcó ninguna en el modal, respetar Solo 'S' si existe o silenciar todo automáticamente
+    const anySolo =
+      state.tracks.some(t => t.solo) ||
+      state.importedAudioTracks.some(a => a.solo) ||
+      state.micClips.some(c => c.solo);
+
+    if (anySolo) {
+      state.tracks.forEach(t => { t.muted = !t.solo; });
+      state.importedAudioTracks.forEach(a => { a.muted = !a.solo; });
+      state.micClips.forEach(c => { c.muted = !c.solo; });
+    } else {
+      state.tracks.forEach(t => { t.muted = true; });
+      state.importedAudioTracks.forEach(a => { a.muted = true; });
+      state.micClips.forEach(c => { c.muted = true; });
+    }
   }
 
   refreshLiveAudioMuting();
