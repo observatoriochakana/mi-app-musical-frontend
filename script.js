@@ -1537,6 +1537,16 @@ function updateTrackTransform(trackId, prop, value) {
 }
 
 function renderPianoRoll() {
+    if (!Array.isArray(state.tracks) || state.tracks.length === 0) {
+    if (container) {
+      container.innerHTML = `<div style="padding:2rem; text-align:center; color:var(--text-muted);">
+        <p style="font-size:0.95rem; margin-bottom:0.5rem;">🎹 Estudio vacío y listo para crear</p>
+        <p style="font-size:0.8rem;">Pulsa <strong>+ Pista</strong> a la izquierda, elige un <strong>Estilo / Ritmo</strong> arriba o graba tu <strong>Voz / Instrumento</strong>.</p>
+      </div>`;
+    }
+    return;
+  }
+
   const container = document.getElementById("multitrack-lane-container");
   if (!container) return;
 
@@ -4101,7 +4111,9 @@ async function syncWithBackend() {
   }
   renderCatalog();
   renderStylesSelectors();
-  if (state.tracks.length === 0) { addNewTrack(1); addNewTrack(2); }
+if (!Array.isArray(state.tracks)) state.tracks = [];
+renderTracksTCP();
+renderPianoRoll();
 }
 
 
